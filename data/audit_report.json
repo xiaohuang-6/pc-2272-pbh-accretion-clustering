@@ -1,0 +1,240 @@
+{
+  "checked_by_calculation": [
+    {
+      "check": "Printed f_PBH^{53/27} vs exact Eq. (42) f_PBH^{53/37}",
+      "computed": 1.43243243,
+      "flagged": true,
+      "id": "AUD-01",
+      "note": "Typographical exponent 53/27 in prose after Eq. (43); Eq. (42) prints exact 53/37.",
+      "printed": 1.96296296,
+      "rel_diff": 0.37037,
+      "source": "arXiv:2404.08416v2 prose after Eq. (43)"
+    },
+    {
+      "check": "Printed sigma_M^{-21/74} vs exact small-f scaling (sigma_M^2)^{-21/74} = sigma_M^{-21/37}",
+      "computed": -0.56756757,
+      "flagged": true,
+      "id": "AUD-02",
+      "note": "Typographical exponent -21/74 in prose; Eq. (45) gives (f^2/sigma_M^2)^{21/74} = (f/sigma_M)^{21/37}.",
+      "printed": -0.28378378,
+      "rel_diff": 0.5,
+      "source": "arXiv:2404.08416v2 prose after Eq. (43)"
+    },
+    {
+      "check": "Printed p_1(m,m1,m2)+p_1(m1,m,m2) vs symmetry-required p_1(m,m1,m2)+p_2(m1,m,m2)=2*p_1(m,m1,m2) at (m,m1,m2)=(1,2,3), lambda=1",
+      "computed": 0.78033158,
+      "flagged": true,
+      "id": "AUD-03",
+      "note": "Subscript typo p_1 vs p_2 in Eq. (80); literal p_1(m1,m,m2) ejects m1 instead of m.",
+      "printed": 0.720434,
+      "rel_diff": 0.076759,
+      "source": "arXiv:2404.08416v2 Eq. (80)"
+    },
+    {
+      "check": "Rounded K=4 vs exact K(alpha=1)=e*Gamma(25/9,1)",
+      "computed": 3.99404185,
+      "flagged": false,
+      "id": "AUD-04",
+      "note": "0.15% rounding difference; exact K(1)=3.99404185 used in our solver.",
+      "printed": 4.0,
+      "rel_diff": 0.001492,
+      "source": "arXiv:2605.15749v2 Appendix A Eq. (12)"
+    },
+    {
+      "check": "Mass-distribution mode m_c^mass / number-distribution mode M_c^num = exp(sigma^2)",
+      "computed": 2.718282,
+      "flagged": true,
+      "id": "AUD-05",
+      "note": "Convention trap: exp(sigma^2) = 1.4333 at sigma=0.6 and 2.7183 at sigma=1.0; must convert before comparing bounds.",
+      "printed": 1.0,
+      "rel_diff": 1.718282,
+      "source": "arXiv:2605.15749v2 Eq. (1) vs PC-2272 statement"
+    },
+    {
+      "check": "Exact sandwich S_E,min <= S_E,approx <= S_E,max across f in [1e-4, 1], sigma=0.6",
+      "computed": 1.0,
+      "flagged": false,
+      "id": "AUD-06",
+      "note": "Sandwich holds at all tested f; at f=1e-4, (S_E,max - S_E,min)/S_E,max = 0.001802.",
+      "printed": 1.0,
+      "rel_diff": 0.0,
+      "source": "arXiv:2404.08416v2 Eqs. (44)-(47)"
+    },
+    {
+      "check": "Float64 relative error of (-1+sqrt(1+beta))/beta vs 1/(1+sqrt(1+beta)) at beta=1e-14",
+      "computed": 1e-16,
+      "flagged": true,
+      "id": "AUD-07",
+      "note": "Confirms footnote 1 of arXiv:2607.06737v2: naive form suffers ~0.08% loss of accuracy at beta=1e-14; stable form is machine-exact.",
+      "printed": 0.023004,
+      "rel_diff": 0.023004,
+      "source": "arXiv:2607.06737v2 Eq. (3) & footnote 1"
+    },
+    {
+      "check": "Park-Ricotti static suppression (c_s/c_s^in)^5 at c_s^in/c_s = 25",
+      "computed": 1.024e-07,
+      "flagged": false,
+      "id": "AUD-08",
+      "note": "Exact 25^(-5) = 1.024e-7 suppression explains negligible PR mass growth across stellar masses.",
+      "printed": 1.024e-07,
+      "rel_diff": 0.0,
+      "source": "arXiv:2607.06737v2 Eqs. (6)-(9)"
+    },
+    {
+      "check": "O4a (85) + prior O1-O3 (76) == total CBC candidates (161) at FAR < 1/yr",
+      "computed": 161.0,
+      "flagged": false,
+      "id": "AUD-09",
+      "note": "Local z=0 BBH rate (union of FullPop-4.0 and BGP 90% CIs): 14-26 Gpc^-3 yr^-1; note arXiv:2607.06737v2 also cites arXiv:2607.01121 (GWTC-5 hierarchical analysis).",
+      "printed": 161.0,
+      "rel_diff": 0.0,
+      "source": "arXiv:2508.18083v2 Sec. III.2.1 (GWTC-4.0)"
+    },
+    {
+      "check": "exp(3.2*(1-gamma)) == exp(-3.2*(gamma-1)) across gamma in {1, 1.5, 2}",
+      "computed": 0.0,
+      "flagged": false,
+      "id": "AUD-10",
+      "note": "Both references agree identically.",
+      "printed": 0.0,
+      "rel_diff": 0.0,
+      "source": "arXiv:2404.08416v2 Eq. (84) vs arXiv:2605.15749v2 Eq. (12)"
+    },
+    {
+      "check": "Luminosity distance rational proxy 4.44*z*(1+0.75z)/(1+0.28z) relative error at z=2",
+      "computed": 15.941729,
+      "flagged": true,
+      "id": "AUD-11",
+      "note": "10.73% underestimate of d_L(z=2) in exploratory pivot script; replaced with exact 64-pt GL Planck 2018 cosmology.",
+      "printed": 14.230769,
+      "rel_diff": 0.107326,
+      "source": "Legacy pivot solve.cpp vs exact Planck 2018 Lambda-CDM"
+    },
+    {
+      "check": "Fraction of checked (sigma, growth) grid points violating cosmic baryons (eta_b > 1) at f=1",
+      "computed": 9.0,
+      "flagged": true,
+      "id": "AUD-12",
+      "note": "9/12 checked points violate eta_b <= 1 at f=1; replaced by self-consistent depletion ODE.",
+      "printed": 0.0,
+      "rel_diff": 0.75,
+      "source": "Legacy pivot solve.cpp growth rule u=m*exp(min(1, acc*m/30))"
+    }
+  ],
+  "manual_reading_only": [
+    {
+      "ref": "arXiv:2601.06024v2 (DOI:10.1007/s40766-026-00080-z)",
+      "role": "card_source_1",
+      "title": "Carr et al., Primordial black holes: constraints, potential evidence and prospects, Riv. Nuovo Cimento 49 (2026) 225-274"
+    },
+    {
+      "ref": "arXiv:2506.06648v4 (DOI:10.1103/cwsc-p4v8)",
+      "role": "card_source_2",
+      "title": "Dizon, Primordial black holes with mass ratio-modulated initial clustering, PRD 112 (2025) 123024"
+    },
+    {
+      "ref": "arXiv:2607.06737v2 (JCAP 11, 005, 2026)",
+      "role": "card_source_3",
+      "title": "Konovalov & Postnov, Effect of post-recombination accretion on primordial binary black hole mergers within virialized dark matter halos"
+    },
+    {
+      "ref": "arXiv:2404.08416v2 (DOI:10.1007/978-981-97-8887-3_16)",
+      "role": "primary_formalism",
+      "title": "Raidal, Vaskonen & Veermae, Formation of primordial black hole binaries and their merger rates"
+    },
+    {
+      "ref": "arXiv:2605.15749v2",
+      "role": "primary_o4a_bounds",
+      "title": "Andres-Carcasona et al., Constraints on primordial black holes from O4a of LVK (2026)"
+    },
+    {
+      "ref": "arXiv:2604.19316v1",
+      "role": "recent_2026_clustering",
+      "title": "Kasai, Kawasaki & Murai, Merger rate of initially clustered PBHs for the two-body channel (2026)"
+    },
+    {
+      "ref": "arXiv:2512.12227v1",
+      "role": "recent_2025_halo_dynamics",
+      "title": "Aljaf & Cholis, The Merger Rate of Primordial Black Holes (2025)"
+    },
+    {
+      "ref": "arXiv:2508.18083v2",
+      "role": "gwtc4_rates",
+      "title": "LVK Collaboration, GWTC-4.0: Population Properties of Merging Compact Binaries (2025)"
+    },
+    {
+      "ref": "arXiv:2607.01121",
+      "role": "recent_2026_gwtc5",
+      "title": "Li, Wang, Tang & Fan, Smoking-gun evidence for hierarchical black-hole mergers (2026)"
+    },
+    {
+      "ref": "arXiv:2412.11921v1",
+      "role": "accretion_review",
+      "title": "Jangra et al., The cosmic history of PBH accretion and its uncertainties (2024)"
+    },
+    {
+      "ref": "arXiv:2610.28723v1",
+      "role": "recent_2026",
+      "title": "Carr et al., 2026 PBH follow-up"
+    },
+    {
+      "ref": "arXiv:2403.18895v1 & arXiv:2510.14877v2",
+      "role": "accretion_cmb",
+      "title": "Agius et al. (2024, 2025) PBH accretion & CMB/21cm"
+    },
+    {
+      "ref": "arXiv:2312.14097",
+      "role": "accretion_review",
+      "title": "De Luca & Bellomo, The accretion, emission, mass and spin evolution of PBHs (2023)"
+    },
+    {
+      "ref": "arXiv:2003.12589 (DOI:10.1103/PhysRevD.102.043505)",
+      "role": "foundational_accretion",
+      "title": "De Luca, Franciolini, Pani & Riotto, Constraints on PBHs: Importance of accretion (2020)"
+    },
+    {
+      "ref": "arXiv:2003.02778 (DOI:10.1088/1475-7516/2020/04/052)",
+      "role": "foundational_spins",
+      "title": "De Luca, Franciolini, Pani & Riotto, Evolution of PBHs and final spins (2020)"
+    },
+    {
+      "ref": "arXiv:1110.4634 (DOI:10.1088/0004-637X/747/1/9)",
+      "role": "foundational_pr",
+      "title": "Park & Ricotti, Accretion onto BHs Regulated by Radiative Feedback II (2012)"
+    },
+    {
+      "ref": "arXiv:1709.06576 (DOI:10.1103/PhysRevD.96.123523)",
+      "role": "foundational_e2",
+      "title": "Ali-Haimoud, Kovetz & Kamionkowski, Merger rate of PBH binaries (2017)"
+    },
+    {
+      "ref": "arXiv:1812.01930 (DOI:10.1088/1475-7516/2019/02/018)",
+      "role": "foundational_s1_s2",
+      "title": "Raidal, Spethmann, Vaskonen & Veermae, Formation and evolution of PBH binaries (2019)"
+    },
+    {
+      "ref": "arXiv:2011.09475 (DOI:10.1088/1475-7516/2021/03/068)",
+      "role": "foundational_gw",
+      "title": "Hutsi, Raidal, Vaskonen & Veermae, Two populations of LIGO-Virgo BHs (2021)"
+    },
+    {
+      "ref": "arXiv:2112.11457",
+      "role": "foundational_gw",
+      "title": "Franciolini et al. (2022) PBH GW populations"
+    },
+    {
+      "ref": "DOI:10.1051/0004-6361/201833910",
+      "role": "cosmology",
+      "title": "Planck Collaboration VI, Planck 2018 results (A&A 641, A6, 2020)"
+    },
+    {
+      "ref": "arXiv:2406.09269",
+      "role": "cmb_pr",
+      "title": "CMB constraints on PBHs with Park-Ricotti feedback (2024)"
+    }
+  ],
+  "n_checked_by_calculation": 12,
+  "n_flagged": 7,
+  "n_manual_reading_only": 22,
+  "schema": "pc2272_primary_source_audit_v1"
+}
