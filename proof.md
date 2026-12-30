@@ -9,11 +9,11 @@
 
 We quantify how post-recombination baryonic accretion, initial spatial clustering, Poisson-seeded halo disruption, early two- and three-body binary channels (with the exact mass-composition factor $\bar{\mathcal{F}}(m_1, m_2)$), and late virialized-halo binary channels jointly shift the inferred upper bound on the initial primordial black-hole (PBH) dark-matter fraction $f_0(M_{c,N}, \sigma)$ for a lognormal initial **number** distribution.
 
-We do **not** claim to solve the full cosmological $N$-body/hydrodynamics problem, nor do we apply the proprietary LVK injection campaign, coupled accretion-disk spin/eccentricity evolution, CMB/21-cm radiative-efficiency coupling for sub-Eddington outflows, or GWTC-5/GWTC-6 inference. Our gravitational-wave selection model is a transparent, reproducible analytic Finn–Chernoff proxy calibrated to the published O4a envelope (`arXiv:2605.15749v2` Fig. 1).
+We do **not** claim to solve the full cosmological $N$-body/hydrodynamics problem, nor do we apply the proprietary LVK injection campaign, coupled accretion-disk spin/eccentricity evolution, CMB/21-cm radiative-efficiency coupling for sub-Eddington outflows, or GWTC-5/GWTC-6 inference. Our gravitational-wave selection model is an **uncalibrated heuristic analytic Finn–Chernoff-style IMR proxy** with hand-chosen illustrative parameters (`T_obs = 2.0 yr`; **not** calibrated to LVK O4a PSDs, injections, or Fig. 1 data). All `f95_proxy` values are **proxy estimates assuming zero PBH events in the catalogue** (`N_exp = -ln 0.05 ≈ 2.9957`), since **no GWTC catalogue data** enter the solver.
 
 ### Relationship to Earlier Submissions
 
-Querying `OpenRSI-Foundation/physics-commons` (`--state all`) identified open `needs-changes` submission `#8385` for `PC-2272`. Independently of `#8385`, our submission contributes: (i) exact symbolic proofs of orbital angular-momentum invariants under Jeans ($\dot{\mathbf{v}}_i = 0$) versus zero-angular-momentum center-of-mass ($\dot{\mathbf{p}}_i = 0$) accretion, quantifying an exact $m^{-8}$ Peters-delay discrepancy; (ii) a zero-shot-noise deterministic ISO C++17 quadrature solver with exact early-binary conservation at $z_{\mathrm{eq}} = 3402$ and self-consistent finite-baryon depletion feedback; (iii) an initial spatial clustering sweep $C_{\mathrm{cl}} \in \{1, 3, 10, 30\}$; (iv) a 50-digit Arb / 80-dps `mpmath` certification cross-checked to `4.190e-12`; (v) a read-only audit of a legacy 2,048-cell / 61,440-bin exploratory Monte Carlo archive; (vi) a dynamic primary-source printed-PDF audit surfacing three typos in `arXiv:2404.08416v2` (visually verified on rendered PNGs); and (vii) a 34-test adversarial tamper suite.
+Querying `OpenRSI-Foundation/physics-commons` (`--state all`) identified open `needs-changes` submission `#8385` for `PC-2272`. Independently of `#8385`, our submission contributes: (i) exact symbolic proofs of orbital angular-momentum invariants under Jeans ($\dot{\mathbf{v}}_i = 0$) versus zero-angular-momentum center-of-mass ($\dot{\mathbf{p}}_i = 0$) accretion, quantifying an exact $m^{-8}$ Peters-delay discrepancy; (ii) a zero-shot-noise deterministic ISO C++17 quadrature solver with exact early-binary conservation at $z_{\mathrm{eq}} = 3402$ and self-consistent finite-baryon depletion feedback; (iii) a constant-$(1+\xi=C_{\mathrm{cl}})$ initial spatial clustering sweep $C_{\mathrm{cl}} \in \{1, 3, 10, 30\}$ following `arXiv:2404.08416v2` ($R_{\mathrm{early}}(f) \to C_{\mathrm{cl}}^{-1} R_{\mathrm{early}}(C_{\mathrm{cl}} f)$); (iv) a 50-digit Arb / 80-dps `mpmath` certification cross-checked to `4.190e-12` across 22 primitives; (v) a read-only audit of a legacy 2,048-cell / 61,440-bin exploratory Monte Carlo archive; (vi) a dynamic primary-source printed-PDF audit surfacing three typos in `arXiv:2404.08416v2` (visually verified on rendered PNGs); and (vii) a 38-test adversarial tamper suite.
 
 ---
 
@@ -52,9 +52,15 @@ All identities below are verified live by `SymPy 1.14.0` (`data/symbolic_results
 
 4. **Late three-body hardness exponent.** In Eq. (21) of `arXiv:2607.06737v2` with $\gamma_a = 2$, the prefactor scales as $\kappa^{-20/7}$, which multiplies $M^{19/7}$ in Eq. (20) to yield an upper-tail growth $\propto M^{39/7} \eta^{20/7}$.
 
-### Theorems 3 & 4 — Crossover Scaling and Clustering Non-Monotonicity
+### Theorems 3 & 4 — Crossover Scaling and Constant-$(1+\xi=\delta)$ Early-Binary Clustering Rescaling
 
-Under mass shift $m \mapsto \mu m$ producing detection-volume scaling $N_{\mathrm{exp}} = A f^\alpha \mu^{p(M_c)}$, the upper-bound ratio is $f_{\mathrm{acc}}/f_0 = \mu^{-p/\alpha}$ with $\partial_p(f_{\mathrm{acc}}/f_0) = -(\ln\mu/\alpha)\mu^{-p/\alpha} < 0$: accretion tightens limits where $p(M_c) > 0$ (below the LVK sensitivity peak) and weakens limits where $p(M_c) < 0$ (above the peak). For initial clustering $C_{\mathrm{cl}}$ under the prototype $R(C) = C^{53/37} e^{-\kappa C}$, there is a unique maximum at $C^* = 53/(37\kappa)$ with $\mathrm{d}^2\ln R/\mathrm{d}C^2|_{C^*} = -(37/53)\kappa^2 < 0$, matching the weak-enhancement / strong-suppression transition reported in `arXiv:2604.19316v1`.
+Under mass shift $m \mapsto \mu m$ producing detection-volume scaling $N_{\mathrm{exp}} = A f^\alpha \mu^{p(M_c)}$, the upper-bound ratio is $f_{\mathrm{acc}}/f_0 = \mu^{-p/\alpha}$ with $\partial_p(f_{\mathrm{acc}}/f_0) = -(\ln\mu/\alpha)\mu^{-p/\alpha} < 0$: accretion tightens limits where $p(M_c) > 0$ (below the GW sensitivity peak) and weakens limits where $p(M_c) < 0$ (above the peak).
+
+For constant initial clustering $1 + \xi(\vec{x}) = \delta = C_{\mathrm{cl}}$ on early binary-formation scales (`arXiv:2404.08416v2`), cosmic volume conservation (local density $\delta\bar{n}$ occupying filling fraction $\delta^{-1}$) yields $R_{\mathrm{early}}^{\mathrm{cl}}(f_0) = \delta^{-1} R_{\mathrm{early}}(\delta f_0)$, replacing the superseded `C^(53/37) exp(-kappa C)` toy ansatz removed in revision 2:
+- **Unsuppressed early two-body:** $\delta^{-1}(\delta f_0)^{53/37} = \delta^{16/37} f_0^{53/37}$.
+- **Small local-fraction regime ($\delta f_0 \ll \sigma_M$):** $S_E(\delta f_0) \propto (\delta f_0/\sigma_M)^{21/37}$, giving $\delta^{-1} R_{\mathrm{E2}}(\delta f_0) \propto \delta^{1} f_0^{2} \sigma_M^{-21/37}$ (strictly linear in $\delta$, not $\delta^{53/37}$).
+- **Large local-fraction saturation of $\bar{N}$:** Eq. (40) gives $\bar{N}(\delta f_0) = (M/\langle m\rangle)\,\delta f_0 / (\delta f_0 + \sigma_M) \to M/\langle m\rangle$ as $\delta \to \infty$, so $S_E(\delta f_0)$ approaches a positive constant and the constant-$\delta$ early rate does **not** undergo exponential turnover to zero (unlike scale-dependent clustering generating small halos, e.g. `arXiv:2604.19316v1`, or an unbounded linear-$\delta$ toy exponent).
+- **Early three-body scaling:** $\delta^{-1} R_{\mathrm{E3}}(\delta f_0) \propto \delta^{\frac{144\gamma}{259}+\frac{10}{37}} f_0^{\frac{144\gamma}{259}+\frac{47}{37}}$, giving $\delta^{214/259}$ at $\gamma = 1$ and $\delta^{358/259}$ at $\gamma = 2$; since $214/259 \approx 0.8263 > 16/37 \approx 0.4324$, early three-body mergers grow strictly faster with constant $\delta$ than early two-body mergers.
 
 ---
 
@@ -67,7 +73,7 @@ Computed at 80 decimal digits with `python-flint 0.9.0` Arb ball enclosures (`ra
 | $t_0$ (Gyr, Planck 2018) | `13.800724695098769293811878931188326873232582862822` | `2.76e-79` | `8.92e-14` |
 | $\Omega_c / \Omega_b$ | `5.3651115618661257606490872210953346855983772819473` | `2.63e-80` | — |
 | $\sigma_M^2$ | `0.0071050410768972380744780071540624854828277486143917` | `1.08e-82` | — |
-| $-\ln(0.05)$ (95% CL, $b=0$) | `2.9957322735539909934352235761425407756766016229890` | `5.53e-81` | — |
+| $-\ln(0.05)$ (zero-bg Poisson proxy threshold) | `2.9957322735539909934352235761425407756766016229890` | `5.53e-81` | — |
 | $\mathcal{K}(\alpha=1) = e\Gamma(25/9, 1)$ | `3.9940418549414948443815392951210213565382659305916` | mpmath | `3.74e-13` |
 | $\bar{\mathcal{F}}_\infty(m,m)$ ($\sigma=0.6, r=0.5$) | `0.013999981759387336510904403452503247180494279613351` | mpmath | `9.05e-13` |
 | $\bar{\mathcal{F}}_\infty(m,m)$ ($\sigma=0.6, r=1.0$) | `0.95167160370617897174978619373572449101747388428591` | mpmath | `1.88e-13` |
@@ -76,23 +82,25 @@ Computed at 80 decimal digits with `python-flint 0.9.0` Arb ball enclosures (`ra
 | $\lambda_{\mathrm{ROM}}(\beta=10^{-8})$ | `1.1204220639353056991292680899047524777350923288045` | `2.08e-80` | `4.19e-12` |
 | $25^{-5}$ (PR static ratio) | `1.0240000000000000000000000000000000000000000000000e-7` | `1.26e-88` | `0.00e+00` |
 
-Across all 21 checked primitives (including `dL(z)` at $z \in \{0.1, 1, 2, 15\}$, `S_E` Eq. (46)–(47) at $f \in \{10^{-3}, 10^{-2}, 10^{-1}, 1\}$, and `S_L` at $z=0$), the maximum ISO C++17 relative error is **`4.190e-12`**, `GL64` vs `GL128` for $\bar{\mathcal{F}}$ agrees to **`0.000e+00`**, and `f95_C` at `(10, 0.6)` converges from `n_m=24, n_z=20, n_ode=200` (`1.85557e-4`) to `n_m=36, n_z=28, n_ode=400` (`1.85241e-4`) within **`0.170%`**.
+Across all 22 checked primitives (including `dL(z)` at $z \in \{0.1, 1, 2, 15\}$, `S_E` Eq. (46)–(47) at $f \in \{10^{-3}, 10^{-2}, 10^{-1}, 1\}$, the exact clustering identity `S_E(C_cl=10, f0=1e-3) == S_E(C_cl=1, f0=1e-2) = 0.336426876877` with rel. err. `1.252e-13`, and `S_L` at $z=0$), the maximum ISO C++17 relative error is **`4.190e-12`**, `GL64` vs `GL128` for $\bar{\mathcal{F}}$ agrees to **`0.000e+00`**, and `f95_proxy_C` at `(10, 0.6)` converges from `n_m=24, n_z=20, n_ode=200` (`1.85557e-4`) to `n_m=36, n_z=28, n_ode=400` (`1.85241e-4`) within **`0.170%`**.
 
 ---
 
 ## 4. Main Population Results (`data/cpp_results.json`)
 
-**Model specification (exact early-binary conservation at $z_{\mathrm{eq}} = 3402$):**
-- Early binary number density, $S_E(f_0, \langle m_0\rangle, e^{\sigma^2})$, and $\bar{\mathcal{F}}(m_{10}, m_{20})$ are conserved from $z_{\mathrm{eq}}$.
+**Model specification (exact early-binary conservation at $z_{\mathrm{eq}} = 3402$, constant-$1+\xi=C_{\mathrm{cl}}$ clustering, uncalibrated proxy):**
+- Early binary number density, $S_E(C_{\mathrm{cl}} f_0, \langle m_0\rangle, e^{\sigma^2})$, and $\bar{\mathcal{F}}(m_{10}, m_{20})$ are conserved from $z_{\mathrm{eq}}$. Under constant initial clustering $1 + \xi = C_{\mathrm{cl}}$ (`arXiv:2404.08416v2`), early channels rescale as $R_{\mathrm{E2}}^{(0)} \to C_{\mathrm{cl}}^{-1} R_{\mathrm{E2}}^{(0)}(C_{\mathrm{cl}} f_0)$, $S_E \to S_E(C_{\mathrm{cl}} f_0)$ (with $\bar{N} = (M/\langle m\rangle) C_{\mathrm{cl}} f_0 / (C_{\mathrm{cl}} f_0 + \sigma_M)$), and $R_{\mathrm{E3}} \to C_{\mathrm{cl}}^{-1} R_{\mathrm{E3}}(C_{\mathrm{cl}} f_0)$.
+- Late halo disruption $S_L(t; f_{\mathrm{SL}})$, late virialized-halo channels `L2`/`L3` ($\delta_{\mathrm{eff},2}=10^5$, $\delta_{\mathrm{eff},3}=10^7$), and global cosmic baryon depletion $\eta_b(f_0)$ are **not** rescaled by early constant $C_{\mathrm{cl}}$ (following `arXiv:2404.08416v2`'s explicit caveat that $\delta^{-1} R(\delta f)$ does not apply to late halo disruption; scale-dependent clustering such as `arXiv:2604.19316v1` can modify $S_L$).
 - Post-recombination accretion uses the ROM08 / `arXiv:2607.06737v2` Eq. (10) DM mini-halo mass $M_h = 3 M (1000/(1+z))$ with $\alpha=9/4$ enclosed-mass smoothing inside $r_h = 0.019\,\mathrm{pc}\,(M_h/M_\odot)^{1/3}(1000/(1+z))$, integrated by RK4 from $z=1000$ to $z_{\mathrm{cut}} = 7$ with self-consistent baryon depletion $\rho_b^{\mathrm{eff}} = \rho_b[1-\eta_b(z)]$.
-- Observed masses $(m_1, m_2)$ in $p_{\mathrm{det}}$ are the accreted masses; early rates are multiplied by $H_\tau^{3/37}$ (`E2`) and $H_\tau^{1/7}$ (`E3`); late virialized-halo channels (`arXiv:2607.06737v2` Eqs. (19)–(21)) use the evolved population $(f_{\mathrm{end}}, \langle m_{\mathrm{end}}\rangle, \psi_{\mathrm{end}})$.
+- Observed masses $(m_1, m_2)$ in the **uncalibrated heuristic** $p_{\mathrm{det}}$ proxy are the accreted masses; early rates are multiplied by $H_\tau^{3/37}$ (`E2`) and $H_\tau^{1/7}$ (`E3`); late virialized-halo channels (`arXiv:2607.06737v2` Eqs. (19)–(21)) use the evolved population $(f_{\mathrm{end}}, \langle m_{\mathrm{end}}\rangle, \psi_{\mathrm{end}})$.
 - **Matched separable (`S_mat`)** uses identical baryon depletion, identical Jeans hardening, identical $z_{\mathrm{cut}} = 7$, and evolved masses in $p_{\mathrm{det}}$ and late channels, while holding $S_L$ frozen at initial $f_0$. **Coupled (`C_jeans`)** co-evolves $S_L(t; f_{\mathrm{end}})$. **Coupled Zero-L (`C_zeroL`)** uses exact zero-angular-momentum COM hardening ($a\mu^2 M = \mathrm{const}$).
+- **Zero-PBH-event proxy label (`is_calibrated_to_O4a: false`, `uses_catalogue_data: false`):** Every `f95_proxy` value below solves $N_{\mathrm{exp}}(f_0) = -\ln 0.05 \approx 2.9957$, assuming **no PBH events in the catalogue** and using the uncalibrated heuristic analytic IMR proxy; **no GWTC catalogue data enter these estimates** and they are **not** observational LVK O4a bounds.
 
-### 4.1 Main 20-Point Grid ($M_{c,N} \in \{1, 3, 10, 30, 100\}\,M_\odot$, $\sigma \in \{0.05, 0.30, 0.60, 1.00\}$)
+### 4.1 Main 20-Point Grid ($M_{c,N} \in \{1, 3, 10, 30, 100\}\,M_\odot$, $\sigma \in \{0.05, 0.30, 0.60, 1.00\}$, $C_{\mathrm{cl}} = 1$)
 
-All `PR` runs yield `f95_C / f95_fixed = 1.0000` ($\eta_b < 10^{-6}$). Below, `BHL_0p10` ($\lambda_{\mathrm{Edd}}=0.10$, 95% CL, $N_{\mathrm{exp}} = -\ln 0.05$) is strictly baryon-viable ($\eta_b < 10\%$) at **16/20** points (`M_c <= 30 M_sun`, flagged `Y`); `BHL_1p0_dep` ($\lambda_{\mathrm{Edd}}=1.0$, $N_{\mathrm{exp}} = 3$ contour) is labeled strictly as an **extreme-accretion model sensitivity study** (NOT 95% CL bounds).
+All `PR` runs yield `f95_proxy_PR_C / f95_proxy_fixed = 1.0000` ($\eta_b < 10^{-6}$). Below, `BHL_0p10` ($\lambda_{\mathrm{Edd}}=0.10$, zero-PBH-event proxy threshold $N_{\mathrm{exp}} = -\ln 0.05$, no catalogue data) is strictly baryon-viable ($\eta_b < 10\%$) at **16/20** points (`M_c <= 30 M_sun`, flagged `Y`); `BHL_1p0_dep` ($\lambda_{\mathrm{Edd}}=1.0$, $N_{\mathrm{exp}} = 3$ proxy contour) is labeled strictly as an **extreme-accretion model sensitivity study** (NOT observational bounds).
 
-| $M_{c,N}$ | $\sigma$ | $f_{95}^{\mathrm{fixed}}$ | $f_{95}^{\mathrm{C}}$ (`BHL_0p10`) | `C/fix` | `C/Smat` | `zeroL/J` | $\eta_b$ (`0.1`) | Viable? | $f_{\mathrm{E3}}$ | $f_{\mathrm{late}}$ | `L3 ok?` | $f_3^{\mathrm{C}}$ (`BHL_1p0` sens.) | $\eta_b$ (`1.0`) |
+| $M_{c,N}$ | $\sigma$ | $f_{95,\mathrm{proxy}}^{\mathrm{fixed}}$ | $f_{95,\mathrm{proxy}}^{\mathrm{C}}$ (`BHL_0p10`) | `C/fix` | `C/Smat` | `zeroL/J` | $\eta_b$ (`0.1`) | Viable? | $f_{\mathrm{E3}}$ | $f_{\mathrm{late}}$ | `L3 ok?` | $f_{3,\mathrm{proxy}}^{\mathrm{C}}$ (`BHL_1p0` sens.) | $\eta_b$ (`1.0`) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1.0 | 0.05 | `6.852e-3` | `3.234e-3` | `0.4720` | `1.0976` | `0.8160` | `6.42e-3` | Y | `0.0305` | `1.02e-7` | Y | `2.385e-3` | `0.0057` |
 | 1.0 | 0.30 | `5.109e-3` | `1.705e-3` | `0.3337` | `1.0000` | `0.8711` | `3.90e-3` | Y | `0.0185` | `9.56e-8` | Y | `5.549e-4` | `0.0037` |
@@ -119,7 +127,23 @@ All `PR` runs yield `f95_C / f95_fixed = 1.0000` ($\eta_b < 10^{-6}$). Below, `B
 
 - **$\bar{\mathcal{F}}$ ablation:** Omitting $\bar{\mathcal{F}}$ (`Fbar = 1`) shifts `(30, 1.0)` from `9.288e-4` to `1.628e-4` (`5.71x` spurious tightening, `e3_share` jumps `0.67% -> 89.05%`), `(100, 0.6)` from `2.647e-2` to `2.186e-3` (`12.11x` spurious tightening), and `(100, 1.0)` from `3.047e-2` to `1.897e-4` (`160.65x`).
 - **Late 3-body depletion warning:** At `(100, 1.0)`, `arXiv:2607.06737v2` Eq. (20) yields `R_L3 * t0 / n_PBH = 8.66 > 1` (flagged `l3_depl_consistent_BHL0p1 = false`); removing late channels changes `f95_C` negligibly (`3.047e-2` vs `3.048e-2`) only because $p_{\mathrm{det}}$ suppresses the extreme-mass tail in the LVK band, whereas the $z=0$ unbinned rate is unphysically dominated by that tail.
-- **Initial clustering sweep ($C_{\mathrm{cl}} \in \{1, 3, 10, 30\}, \sigma=0.6$):** At $M_{c,N} = 10\,M_\odot$, `f95_C` tightens monotonically from `1.851e-4` (`C=1`) to `1.508e-5` (`C=30`), while `C/Smat` remains `1.0000` because $f_{\mathrm{end}} C_{\mathrm{cl}}$ stays below the $S_L < 1$ threshold; at $M_{c,N}=1\,M_\odot, C_{\mathrm{cl}}=30$, `C/Smat` activates at `1.0112`.
+- **Initial clustering sweep ($C_{\mathrm{cl}} \in \{1, 3, 10, 30\}$, $\sigma=0.6$, exact constant-$1+\xi=C_{\mathrm{cl}}$ rescaling $R_{\mathrm{early}}(f) \to C_{\mathrm{cl}}^{-1} R_{\mathrm{early}}(C_{\mathrm{cl}} f)$ with $S_E(C_{\mathrm{cl}} f_0)$, unrescaled $S_L(f_{\mathrm{SL}})$, unrescaled `L2`/`L3`, and unrescaled global $\eta_b(f_0)$):** Across all 12 points, `local_f_cluster_C = C_cl * f95_proxy_C` stays `<= 5.65e-3 << 1` and `C/Smat = 1.0000` (since unrescaled $S_L(f_{\mathrm{end}}) = 1$). At $M_{c,N}=10\,M_\odot$, `f95_proxy_C` tightens smoothly as $\sim C_{\mathrm{cl}}^{-1/2}$ (`5.39x` across $C_{\mathrm{cl}}=1\to 30$, vs $\sqrt{30}=5.48$):
+
+| $M_{c,N}$ | $C_{\mathrm{cl}}$ | $f_{95,\mathrm{proxy}}^{\mathrm{fixed}}$ | $f_{95,\mathrm{proxy}}^{\mathrm{C}}$ | $C_{\mathrm{cl}} f_{95,\mathrm{proxy}}^{\mathrm{C}}$ | `C/fix` | `C/Smat` | $\eta_b^{\mathrm{C}}$ |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1.0 | 1 | `2.357e-3` | `9.171e-4` | `9.171e-4` | `0.3891` | `1.0000` | `2.88e-3` |
+| 1.0 | 3 | `1.422e-3` | `5.396e-4` | `1.619e-3` | `0.3796` | `1.0000` | `1.69e-3` |
+| 1.0 | 10 | `8.506e-4` | `3.067e-4` | `3.067e-3` | `0.3605` | `1.0000` | `9.62e-4` |
+| 1.0 | 30 | `5.721e-4` | `1.883e-4` | `5.648e-3` | `0.3291` | `1.0000` | `5.91e-4` |
+| 10.0 | 1 | `3.640e-4` | `1.851e-4` | `1.851e-4` | `0.5085` | `1.0000` | `1.48e-3` |
+| 10.0 | 3 | `2.115e-4` | `1.072e-4` | `3.217e-4` | `0.5071` | `1.0000` | `8.56e-4` |
+| 10.0 | 10 | `1.171e-4` | `5.904e-5` | `5.904e-4` | `0.5040` | `1.0000` | `4.71e-4` |
+| 10.0 | 30 | `6.885e-5` | `3.435e-5` | `1.030e-3` | `0.4989` | `1.0000` | `2.74e-4` |
+| 30.0 | 1 | `3.820e-4` | `5.650e-4` | `5.650e-4` | `1.4791` | `1.0000` | `5.07e-3` |
+| 30.0 | 3 | `2.216e-4` | `3.279e-4` | `9.838e-4` | `1.4798` | `1.0000` | `2.94e-3` |
+| 30.0 | 10 | `1.224e-4` | `1.813e-4` | `1.813e-3` | `1.4810` | `1.0000` | `1.63e-3` |
+| 30.0 | 30 | `7.158e-5` | `1.061e-4` | `3.184e-3` | `1.4829` | `1.0000` | `9.53e-4` |
+
 - **Baryon-viability boundary ($\eta_b < 10\%$ at $\sigma = 0.6$):** $\lambda_{\mathrm{Edd}} \le 0.50$ at $1\,M_\odot$ (`0.38%` vs `11.8%` at `1.0`), $\le 0.30$ at $10\,M_\odot$ (`3.03%` vs `99.8%` at `0.50`), $\le 0.15$ at $30\,M_\odot$ (`1.59%` vs `11.9%` at `0.20`), and $\le 0.05$ at $100\,M_\odot$ (`1.43%` vs `25.2%` at `0.10`).
 
 ---

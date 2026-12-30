@@ -261,23 +261,39 @@ def prove_t3_t4_crossover_and_clustering():
     dr_dp = sp.simplify(sp.diff(ratio_f, p))
     assert sp.simplify(dr_dp + sp.log(mu) / alpha * mu ** (-p / alpha)) == 0
 
-    # T4: Initial spatial clustering C_cl scaling of unsuppressed E2 rate & non-monotonicity
-    # Local density n_loc = C_cl * n_bar => effective f_loc = C_cl * f in pair/neighbor formation
-    # For simplified exponential suppression R(C) = C^(53/37) * exp(-kappa * C):
-    C, kap = sp.symbols("C kap", positive=True)
-    R_cl = C ** sp.Rational(53, 37) * sp.exp(-kap * C)
-    dR = sp.simplify(sp.diff(R_cl, C) / R_cl)
-    C_star = sp.solve(sp.Eq(dR, 0), C)[0]
-    assert sp.simplify(C_star - sp.Rational(53, 37) / kap) == 0
-    # Second derivative at C_star strictly negative (unique global maximum!)
-    d2R = sp.simplify(sp.diff(R_cl, C, 2).subs(C, C_star) / R_cl.subs(C, C_star))
-    assert sp.simplify(d2R + sp.Rational(37, 53) * kap**2) == 0
+    # T4: Constant 1+xi = delta early-binary clustering rescaling (arXiv:2404.08416v2):
+    # R_early^cl(f) = delta^(-1) * R_early(delta * f). Replaces the superseded C^(53/37) exp(-kap*C) toy ansatz.
+    delta, f_sym, sigM, M_sym, mm_sym, gam = sp.symbols("delta f sigM M mm gam", positive=True)
+    e2_unsupp_cl = sp.simplify(delta ** (-1) * (delta * f_sym) ** sp.Rational(53, 37))
+    assert sp.simplify(e2_unsupp_cl - delta ** sp.Rational(16, 37) * f_sym ** sp.Rational(53, 37)) == 0
+    # Small local-fraction limit (delta * f << sigM): S_E(delta * f) propto (delta * f / sigM)^(21/37)
+    e2_small_cl = sp.simplify(e2_unsupp_cl * ((delta * f_sym) / sigM) ** sp.Rational(21, 37))
+    assert sp.simplify(e2_small_cl - delta * f_sym**2 * sigM ** sp.Rational(-21, 37)) == 0
+    # Eq. (40) neighbor count Nbar(delta * f) saturates at M/mm (no exponential runaway to zero!)
+    nbar_cl = (M_sym / mm_sym) * (delta * f_sym) / (delta * f_sym + sigM)
+    nbar_sat = sp.limit(nbar_cl, delta, sp.oo)
+    assert sp.simplify(nbar_sat - M_sym / mm_sym) == 0
+    # Early 3-body scaling under R_E3^cl(f) = delta^(-1) * R_E3(delta * f)
+    e3_f_exp = sp.Rational(144, 259) * gam + sp.Rational(47, 37)
+    e3_delta_exp = sp.simplify(e3_f_exp - 1)
+    assert sp.simplify(e3_delta_exp - (sp.Rational(144, 259) * gam + sp.Rational(10, 37))) == 0
+    e3_d_g1 = sp.simplify(e3_delta_exp.subs(gam, 1))
+    e3_d_g2 = sp.simplify(e3_delta_exp.subs(gam, 2))
+    assert e3_d_g1 == sp.Rational(214, 259)
+    assert e3_d_g2 == sp.Rational(358, 259)
+    # E3 grows strictly faster with delta than unsuppressed E2 (214/259 > 16/37)
+    assert sp.Rational(214, 259) > sp.Rational(16, 37)
 
     return {
         "bound_scaling_ratio": str(ratio_f),
         "d_ratio_dp": str(dr_dp),
-        "clustering_unique_max_C_star": str(C_star),
-        "clustering_d2logR_at_max": str(d2R),
+        "clustering_E2_unsuppressed_delta_exp": str(sp.Rational(16, 37)),
+        "clustering_E2_small_f_delta_exp": "1",
+        "clustering_Nbar_saturation_limit": str(nbar_sat),
+        "clustering_E3_delta_exp_general": str(e3_delta_exp),
+        "clustering_E3_delta_exp_gamma1": str(e3_d_g1),
+        "clustering_E3_delta_exp_gamma2": str(e3_d_g2),
+        "clustering_E3_gt_E2_gamma1": True,
     }
 
 
@@ -286,7 +302,7 @@ def main():
         print("Usage: exact_symbolic_proofs.py --verify", file=sys.stderr)
         sys.exit(2)
     res = {
-        "schema": "pc2272_symbolic_proofs_v1",
+        "schema": "pc2272_symbolic_proofs_v2",
         "sympy_version": sp.__version__,
         "T1_lognormal_transport_orbital": prove_t1_lognormal_and_transport(),
         "T2_rates_Fbar_accretion": prove_t2_rates_and_accretion(),

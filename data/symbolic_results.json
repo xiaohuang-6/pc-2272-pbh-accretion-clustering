@@ -36,11 +36,16 @@
   },
   "T3_T4_crossover_and_clustering": {
     "bound_scaling_ratio": "mu**(-p/alpha)",
-    "clustering_d2logR_at_max": "-37*kap**2/53",
-    "clustering_unique_max_C_star": "53/(37*kap)",
+    "clustering_E2_small_f_delta_exp": "1",
+    "clustering_E2_unsuppressed_delta_exp": "16/37",
+    "clustering_E3_delta_exp_gamma1": "214/259",
+    "clustering_E3_delta_exp_gamma2": "358/259",
+    "clustering_E3_delta_exp_general": "144*gam/259 + 10/37",
+    "clustering_E3_gt_E2_gamma1": true,
+    "clustering_Nbar_saturation_limit": "M/mm",
     "d_ratio_dp": "-log(mu)/(alpha*mu**(p/alpha))"
   },
   "all_symbolic_identities_passed": true,
-  "schema": "pc2272_symbolic_proofs_v1",
+  "schema": "pc2272_symbolic_proofs_v2",
   "sympy_version": "1.14.0"
 }

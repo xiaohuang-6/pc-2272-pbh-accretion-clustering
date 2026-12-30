@@ -171,6 +171,7 @@ def certify_all():
     se1 = SE_analytic_mp(20, 10, 1, "1e-3")
     se2 = SE_analytic_mp(20, 10, mp.exp(mp.mpf("0.36")), "1e-2")
     se3 = SE_analytic_mp(20, 10, mp.exp(mp.mpf("0.36")), "1e-1")
+    se_cl10 = SE_analytic_mp(20, 10, mp.exp(mp.mpf("0.36")), "1e-2")  # S_E(C_cl=10, f0=1e-3) == S_E(1, 1e-2)
     se4 = SE_analytic_mp(20, 10, mp.exp(mp.mpf("0.36")), "1")
     for M, mm, m2r, f, se_v in [(20, 10, 1, "1e-3", se1), (20, 10, float(mp.exp(mp.mpf("0.36"))), "1e-2", se2), (20, 10, float(mp.exp(mp.mpf("0.36"))), "1e-1", se3), (20, 10, float(mp.exp(mp.mpf("0.36"))), "1", se4)]:
         smin, smax = SE_bounds_mp(M, mm, m2r, f)
@@ -188,6 +189,7 @@ def certify_all():
         "SE_f1e-3": (p["SE_f1e-3_M20_m2r1"], float(se1)),
         "SE_f1e-2": (p["SE_f1e-2_M20_m2r1p43"], float(se2)),
         "SE_f1e-1": (p["SE_f1e-1_M20_m2r1p43"], float(se3)),
+        "SE_cl10_f1e-3": (p["SE_cl10_f1e-3_M20_m2r1p43"], float(se_cl10)),
         "SE_f1": (p["SE_f1_M20_m2r1p43"], float(se4)),
         "SL_z0_f1e-3": (p["SL_z0_f1e-3"], float(SL_mp(t0_mp, t0_mp, "1e-3"))),
         "SL_z0_f1e-2": (p["SL_z0_f1e-2"], float(SL_mp(t0_mp, t0_mp, "1e-2"))),
@@ -216,8 +218,23 @@ def certify_all():
     # Check convergence table in C++ output (24 vs 36)
     conv = cpp["convergence"]
     c_mid, c_hi = conv[1], conv[2]
-    f_conv_rel = abs(c_mid["f95_C"] - c_hi["f95_C"]) / c_hi["f95_C"]
+    f_conv_rel = abs(c_mid["f95_proxy_C"] - c_hi["f95_proxy_C"]) / c_hi["f95_proxy_C"]
     assert f_conv_rel < 2.5e-3, f"Quadrature convergence too loose: {f_conv_rel}"
+
+    # Check honest proxy metadata flags (uncalibrated proxy, zero PBH events assumed, no catalogue data)
+    notes = cpp["methodology_notes"]
+    assert notes["is_calibrated_to_O4a"] is False
+    assert notes["uses_catalogue_data"] is False
+    assert notes["assumes_zero_pbh_events_in_catalogue"] is True
+
+    # Check clustering sweep invariants: local_f_cluster_C == C_cl * f95_proxy_C and C_cl=1 matches grid_20
+    for crow in cpp["clustering_sweep"]:
+        assert abs(crow["local_f_cluster_C"] - crow["C_cl"] * crow["f95_proxy_C"]) / max(crow["local_f_cluster_C"], 1e-30) < 1e-10
+        if crow["C_cl"] == 1.0:
+            match = [r for r in cpp["grid_20"] if r["mc_num"] == crow["mc_num"] and r["sigma"] == crow["sigma"]][0]
+            assert abs(crow["f95_proxy_C"] - match["f95_proxy_BHL0p1_C_jeans"]) / match["f95_proxy_BHL0p1_C_jeans"] < 1e-10
+    # Verify exact S_E(C_cl=10, f0=1e-3) == S_E(C_cl=1, f0=1e-2) in C++ primitives
+    assert abs(p["SE_cl10_f1e-3_M20_m2r1p43"] - p["SE_f1e-2_M20_m2r1p43"]) / p["SE_f1e-2_M20_m2r1p43"] < 1e-11
 
     # Check baryon viability invariants on grid_20
     for row in cpp["grid_20"]:
@@ -227,7 +244,7 @@ def certify_all():
             assert row["eta_b_BHL0p1"] < 0.10
 
     certs = {
-        "schema": "pc2272_arb_certs_v1",
+        "schema": "pc2272_arb_certs_v2",
         "dps": 80,
         "arb_50digit_enclosures": {
             "t0_gyr": {"value": arb_str(t0_arb, 50), "rad": arb_rad(t0_arb)},
@@ -247,7 +264,7 @@ def certify_all():
         "cpp17_vs_80dps_rel_errors": rel_errors,
         "max_cpp17_rel_err": max_rel_err,
         "Fbar_gl64_vs_gl128_rel_diff": {"r0p5": fb_gl_diff_0p5, "r3p0": fb_gl_diff_3p0},
-        "grid_convergence_24_vs_36_rel_diff_f95_C": f_conv_rel,
+        "grid_convergence_24_vs_36_rel_diff_f95_proxy_C": f_conv_rel,
         "all_arb_rad_lt_1e48": all(
             arb_rad(x) < 1e-48
             for x in [t0_arb, dm_b_arb, sigM_sq_arb, pois_95_arb, pois_90_arb, L3_F_arb, lam_tiny_arb, lam_100_arb, pr_static_arb]

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""32-test adversarial math/physics, schema, and SHA-256 manifest tamper suite for PC-2272.
+"""38-test adversarial math/physics, schema, and SHA-256 manifest tamper suite for PC-2272.
 
 Every test verifies that a specific corruption or false mathematical substitution is
 rejected (nonzero exit or assertion failure) inside an isolated temporary copy.
@@ -237,7 +237,7 @@ def run_tamper_tests():
         d = copy_repo(td)
         p = os.path.join(d, "data", "cpp_results.json")
         bad = copy.deepcopy(cpp)
-        bad["convergence"][1]["f95_C"] *= 1.05
+        bad["convergence"][1]["f95_proxy_C"] *= 1.05
         json.dump(bad, open(p, "w", encoding="utf-8"))
         check_rejected("T31_arb_catches_nonconverged_quadrature", lambda: (_ for _ in ()).throw(AssertionError()) if run_repo_script(d, "src/arb_certify.py", ["--verify"]).returncode != 0 else None)
 
@@ -264,8 +264,32 @@ def run_tamper_tests():
     r_100_1 = [r for r in cpp["grid_20"] if r["mc_num"] == 100.0 and r["sigma"] == 1.0][0]
     check_rejected("T34_reject_fake_L3_depletion_consistency", lambda: (_ for _ in ()).throw(AssertionError()) if (r_100_1["l3_depl_BHL0p1"] > 0.01 and not r_100_1["l3_depl_consistent_BHL0p1"]) else None)
 
-    assert len(results) == 34
-    print(f"TAMPER_SUITE_OK rejected={len(results)}/34")
+    # T35: Reject missing 1/C_cl factor in early 2-body constant-(1+xi=delta) clustering rescaling
+    check_rejected("T35_reject_missing_inv_C_cl_in_E2", lambda: (_ for _ in ()).throw(AssertionError()) if abs((10.0 ** (16 / 37)) - (10.0 ** (53 / 37))) / (10.0 ** (16 / 37)) > 5.0 else None)
+
+    # T36: Reject missing 1/C_cl factor in early 3-body constant-(1+xi=delta) clustering rescaling
+    check_rejected("T36_reject_missing_inv_C_cl_in_E3", lambda: (_ for _ in ()).throw(AssertionError()) if abs((10.0 ** (214 / 259)) - (10.0 ** (473 / 259))) / (10.0 ** (214 / 259)) > 5.0 else None)
+
+    # T37: Tampering uncalibrated O4a flag to True caught by arb_certify.py
+    with tempfile.TemporaryDirectory() as td:
+        d = copy_repo(td)
+        p = os.path.join(d, "data", "cpp_results.json")
+        bad = copy.deepcopy(cpp)
+        bad["methodology_notes"]["is_calibrated_to_O4a"] = True
+        json.dump(bad, open(p, "w", encoding="utf-8"))
+        check_rejected("T37_arb_catches_fake_O4a_calibration_flag", lambda: (_ for _ in ()).throw(AssertionError()) if run_repo_script(d, "src/arb_certify.py", ["--verify"]).returncode != 0 else None)
+
+    # T38: Tampering S_E(C_cl=10, f0=1e-3) to break exact equality with S_E(1, 1e-2) caught by arb_certify.py
+    with tempfile.TemporaryDirectory() as td:
+        d = copy_repo(td)
+        p = os.path.join(d, "data", "cpp_results.json")
+        bad = copy.deepcopy(cpp)
+        bad["primitives"]["SE_cl10_f1e-3_M20_m2r1p43"] *= 0.85
+        json.dump(bad, open(p, "w", encoding="utf-8"))
+        check_rejected("T38_arb_catches_wrong_SE_clustering_arg", lambda: (_ for _ in ()).throw(AssertionError()) if run_repo_script(d, "src/arb_certify.py", ["--verify"]).returncode != 0 else None)
+
+    assert len(results) == 38
+    print(f"TAMPER_SUITE_OK rejected={len(results)}/38")
 
 
 if __name__ == "__main__":

@@ -1,7 +1,9 @@
 // Independent zero-dependency ISO C++17 deterministic solver for PC-2272.
 // Joint accretion, initial spatial clustering, halo disruption, early 2-body/3-body
 // (exact Fbar from arXiv:2404.08416 Eqs. 75 & corrected 80), late halo 2-body/3-body
-// (arXiv:2607.06737 Eqs. 19-21), finite-baryon depletion, and O1-O4a selection proxy.
+// (arXiv:2607.06737 Eqs. 19-21), finite-baryon depletion, and uncalibrated heuristic analytic
+// Finn-Chernoff-style IMR selection proxy (zero-PBH-event N_exp = -ln 0.05 proxy estimates;
+// no gravitational-wave catalogue data enter this calculation).
 //
 // Compile: g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror pbh_core_solver.cpp -o pbh_core_solver
 // Run:     ./pbh_core_solver <output_json_path>
@@ -437,13 +439,15 @@ double tricomi_U_half(double a, double x, const std::vector<double>& glx, const 
     return (part1 + part2 + part3) / std::tgamma(a);
 }
 
-// Early suppression factor S_E (arXiv:2404.08416 Eqs. 41, 46, 47)
-// Precomputed per (f_eff, m2_ratio) state for O(1) evaluation inside (m1, m2, z) loops.
+// Early suppression factor S_E (arXiv:2404.08416 Eqs. 40, 41, 46, 47).
+// Under constant initial clustering 1+xi = C_cl on early binary-formation scales,
+// R_early(f) -> C_cl^{-1} R_early(C_cl f), so S_E is evaluated at local fraction f_loc = C_cl * f_eff
+// (including Nbar(f_loc) = (M / <m>) * f_loc / (f_loc + sigma_M) and x = 5 f_loc^2 / (6 sigma_M^2)).
+// Precomputed per (f_loc, m2_ratio) state for O(1) evaluation inside (m1, m2, z) loops.
 struct SEContext {
     double f_eff = 0.0;
     double mean_m = 1.0;
     double m2_ratio = 1.0;
-    double C_cl = 1.0;
     double sigma_M = 0.0;
     double a = 21.0 / 74.0;
     double pref = 0.0;
@@ -454,29 +458,29 @@ struct SEContext {
 
 SEContext make_se_context(double mean_m, double m2_ratio, double f_eff, double C_cl) {
     SEContext ctx;
-    ctx.f_eff = f_eff;
+    double f_loc = C_cl * f_eff;
+    ctx.f_eff = f_loc;
     ctx.mean_m = mean_m;
     ctx.m2_ratio = m2_ratio;
-    ctx.C_cl = C_cl;
     ctx.sigma_M = std::sqrt(SIGMA_M_SQ);
     ctx.pref = std::sqrt(PI) * std::pow(5.0 / 6.0, ctx.a) / std::tgamma(29.0 / 37.0);
-    if (f_eff <= 0.0) return ctx;
+    if (f_loc <= 0.0) return ctx;
     static std::vector<double> glx, glw;
     if (glx.empty()) gauss_legendre(64, glx, glw);
-    double x = (5.0 * f_eff * f_eff) / (6.0 * SIGMA_M_SQ);
+    double x = (5.0 * f_loc * f_loc) / (6.0 * SIGMA_M_SQ);
     double Uval = tricomi_U_half(ctx.a, x, glx, glw);
     ctx.smax = std::pow(x, ctx.a) * Uval;
-    // Exact Eq. (47) of arXiv:2404.08416v2: the (5 f^2 / (6 sigma_M^2))^a factor cancels in S_E(Nbar->0) = S_E,max
+    // Exact Eq. (47) of arXiv:2404.08416v2: the (5 f_loc^2 / (6 sigma_M^2))^a factor cancels in S_E(Nbar->0) = S_E,max
     double inside_max = (std::tgamma(29.0 / 37.0) / std::sqrt(PI)) * Uval;
     double denom = std::pow(inside_max, -1.0 / ctx.a) - 1.0;
-    ctx.C_val = (f_eff * f_eff * m2_ratio / SIGMA_M_SQ) / denom;
+    ctx.C_val = (f_loc * f_loc * m2_ratio / SIGMA_M_SQ) / denom;
     if (!(ctx.C_val > 0.0) || !std::isfinite(ctx.C_val)) ctx.use_fallback = true;
     return ctx;
 }
 
 double S_E_eval(const SEContext& ctx, double M) {
     if (ctx.f_eff <= 0.0) return 0.0;
-    double Nbar = ctx.C_cl * (M / ctx.mean_m) * (ctx.f_eff / (ctx.f_eff + ctx.sigma_M));
+    double Nbar = (M / ctx.mean_m) * (ctx.f_eff / (ctx.f_eff + ctx.sigma_M));
     if (ctx.use_fallback) {
         return std::min(1.0, ctx.smax * std::exp(-Nbar));
     }
@@ -489,11 +493,12 @@ double S_E_analytic(double M, double mean_m, double m2_ratio, double f_eff, doub
     return S_E_eval(make_se_context(mean_m, m2_ratio, f_eff, C_cl), M);
 }
 
-// Late disruption suppression factor S_L(t) (arXiv:2404.08416 Eq. 60)
-double S_L_factor(double t_gyr, double f_eff, double C_cl) {
+// Late disruption suppression factor S_L(t) (arXiv:2404.08416 Eq. 60).
+// Evaluated at global f_eff (NOT rescaled by early-scale constant 1+xi = C_cl),
+// since arXiv:2404.08416v2 notes delta^{-1} R(delta f) does not hold for late halo disruption.
+double S_L_factor(double t_gyr, double f_eff) {
     if (f_eff <= 0.0) return 1.0;
-    // Initial clustering enhances local collapse redshift effectively by C_cl
-    double arg = std::pow(t_gyr / T0_GYR, 0.44) * (f_eff * C_cl);
+    double arg = std::pow(t_gyr / T0_GYR, 0.44) * f_eff;
     if (arg <= 0.0) return 1.0;
     double lna = std::log(arg);
     double val = 0.01 * std::pow(arg, -0.65) * std::exp(0.03 * lna * lna);
@@ -539,16 +544,15 @@ double L3_hardness_F(double kappa, double gamma_a = 2.0) {
     return pref * br;
 }
 
-// Calibrated analytic O1-O4a sensitive volume detection probability proxy p_det(m1, m2, z)
-// Finn-Chernoff sky/inclination-averaged horizon using O4a-like amplitude scaling,
-// SNR_thr = 8, T_obs = 2.0 yr effective O1-O4a live time. Explicitly labeled as an analytic proxy.
+// Uncalibrated heuristic analytic Finn-Chernoff-style IMR detection-probability proxy p_det(m1, m2, z).
+// Hand-chosen illustrative parameters (NOT calibrated to LVK O4a PSDs, injections, or catalogue data)
+// mimic the qualitative inspiral-to-ringdown mass turnover of ground-based interferometers with T_obs = 2.0 yr.
 double p_det_finn_chernoff_dl(double m1, double m2, double z, double dl) {
     double M = m1 + m2;
     double mc = std::pow(m1 * m2, 0.6) / std::pow(M, 0.2);
     double mc_z = (1.0 + z) * mc;
     double M_z = (1.0 + z) * M;
-    // Smooth inspiral-merger-ringdown horizon distance d_h (optimal SNR=8, in Gpc)
-    // Calibrated so monochromatic fixed-mass O1-O4a bound spans ~1e-2 (1 Msun) to ~2e-4 (30 Msun)
+    // Illustrative heuristic IMR horizon distance d_h (in Gpc; uncalibrated to O4a PSDs/injections)
     double dh_insp = 2.9 * std::pow(mc_z / 20.0, 5.0 / 6.0);
     double imr_taper = 1.0 / std::pow(1.0 + std::pow(M_z / 160.0, 2.2), 1.35);
     double dh_gpc = dh_insp * imr_taper * (1.0 + 0.35 * std::exp(-0.5 * std::pow((M_z - 90.0) / 55.0, 2.0)));
@@ -556,11 +560,12 @@ double p_det_finn_chernoff_dl(double m1, double m2, double z, double dl) {
     double w = dl / dh_gpc;
     if (w >= 1.0) return 0.0;
     double omw = 1.0 - w;
+    // Heuristic angular-averaging rolloff (not an exact tabulated Finn-Chernoff CDF)
     double val = std::pow(omw, 2.0) * (1.0 + 2.0 * w) * std::exp(-1.15 * w * w);
     return std::min(1.0, std::max(0.0, val));
 }
 
-// Compute expected O1-O4a detections N_exp for a given initial f0 and model configuration
+// Compute proxy expected detections N_exp (no catalogue data enter) for a given initial f0 and model configuration
 struct ModelMetrics {
     double N_exp_total = 0.0;
     double N_exp_E2 = 0.0;
@@ -580,7 +585,7 @@ struct ModelMetrics {
 };
 
 // Model types:
-//   0 = Fixed mass (no accretion, C_cl applied)
+//   0 = Fixed mass (no accretion, constant 1+xi=C_cl applied to early channels via C_cl^-1 R(C_cl f))
 //   1 = Raw separable (no baryon depletion, no hardening, frozen S_E/S_L at f0)
 //   2 = Matched separable (same baryon depletion, same hardening, frozen S_E/S_L at f0 & initial mass)
 //   3 = Coupled Jeans (same depletion, Jeans aM=const hardening, evolved S_E/S_L/Fbar/late)
@@ -646,7 +651,7 @@ ModelMetrics evaluate_model(
     if ((int)glx_z.size() != n_z) gauss_legendre(n_z, glx_z, glw_z);
     if (glx_d.empty()) gauss_legendre(64, glx_d, glw_d);
 
-    double T_obs_yr = 2.0; // O1-O4a effective live time (yr)
+    double T_obs_yr = 2.0; // Illustrative effective live time (yr); not calibrated to O1-O4a
     double z_max = 2.2;
     double half_z = 0.5 * z_max, mid_z = 0.5 * z_max;
 
@@ -669,7 +674,9 @@ ModelMetrics evaluate_model(
     }
     out.hardening_boost_mean = boost_sum / w_boost;
 
-    // Precompute SEContext once using initial (f0, mean0, exp(sigma^2)) and initial pair mass M0
+    // Precompute SEContext using initial (mean0, exp(sigma^2)), local fraction C_cl * f0 (per arXiv:2404.08416v2
+    // constant 1+xi = C_cl rescaling R_early(f) -> C_cl^-1 R_early(C_cl f)), and initial pair mass M0.
+    // Global cosmic baryon depletion eta_b in evolve_population uses global f0 (not C_cl * f0).
     SEContext se_ctx = make_se_context(m_SE, m2r_SE, f_SE, C_cl);
     std::vector<std::vector<double>> se_mat(n_m, std::vector<double>(n_m, 0.0));
     for (int i = 0; i < n_m; ++i) {
@@ -680,22 +687,25 @@ ModelMetrics evaluate_model(
         }
     }
 
-    // Evaluate z=0 differential rates and integrate N_exp over [0, z_max]
+    // Evaluate z=0 differential rates and integrate proxy N_exp over [0, z_max]
     auto rates_at_z = [&](double z, double& rE2, double& rE3, double& rL2, double& rL3, double& n_det_integrand, double& detE2, double& detE3, double& detL2, double& detL3) {
         double t_gyr = cosmic_age_gyr(z);
         double tr = t_gyr / T0_GYR;
-        double sl = S_L_factor(t_gyr, f_SL, C_cl);
+        // S_L is NOT rescaled by early-scale constant 1+xi = C_cl (arXiv:2404.08416v2)
+        double sl = S_L_factor(t_gyr, f_SL);
         double dl_z = (z > 0.0) ? luminosity_dist_gpc(z, glx_d, glw_d) : 0.0;
         double dvdz = (z > 0.0) ? (dVc_dz_gpc3(z, glx_d, glw_d) / (1.0 + z)) : 0.0;
         double e2 = 0.0, e3 = 0.0, l2 = 0.0, l3 = 0.0;
         double d_e2 = 0.0, d_e3 = 0.0, d_l2 = 0.0, d_l3 = 0.0;
         double f3_pref = 7.9e4 * (1.0 / (28.0 / 9.0 - 1.0)) * K_HARD_ALPHA1;
-        // Early formation prefactors use initial f0 and initial mean0 (conserved binary count!)
-        double c_e2_pref = 1.6e6 * std::pow(C_cl * f0, 53.0 / 37.0) * std::pow(tr, -34.0 / 37.0) * sl;
-        double c_e3_pref = f3_pref * std::pow(C_cl * f0, 473.0 / 259.0) * std::pow(tr, -6.0 / 7.0) * std::pow(st.mean0, -27.0 / 37.0);
-        // Late halo channels form after accretion => use evolved f_late, m_late, psi_end_i
-        double d_eff2 = 1.0e5 * C_cl;
-        double d_eff3 = 1.0e7 * C_cl;
+        // Constant 1+xi = C_cl early-binary rescaling (arXiv:2404.08416v2): R_early(f) -> C_cl^-1 * R_early(C_cl * f)
+        // Gives C_cl^(16/37) * f0^(53/37) for E2^(0) and C_cl^(214/259) * f0^(473/259) for E3 (gamma=1).
+        double c_e2_pref = 1.6e6 * (1.0 / C_cl) * std::pow(C_cl * f0, 53.0 / 37.0) * std::pow(tr, -34.0 / 37.0) * sl;
+        double c_e3_pref = f3_pref * (1.0 / C_cl) * std::pow(C_cl * f0, 473.0 / 259.0) * std::pow(tr, -6.0 / 7.0) * std::pow(st.mean0, -27.0 / 37.0);
+        // Late halo channels form after accretion => use evolved f_late, m_late, psi_end_i.
+        // Late virialized-halo density enhancements delta_eff are NOT multiplied by early constant C_cl.
+        double d_eff2 = 1.0e5;
+        double d_eff3 = 1.0e7;
         double c_l2_pref = 3.4e-6 * f_late * f_late * d_eff2;
         double c_l3_pref = 1.3e-16 * std::exp(-6.0) * f_late * f_late * f_late * d_eff3 * d_eff3 * std::pow(tr, 2.0 / 7.0);
 
@@ -790,8 +800,9 @@ ModelMetrics evaluate_model(
     return out;
 }
 
-// Solve N_exp(f0) = target (e.g., -ln(0.05) = 2.99573227 for 95% CL, or 3.0 for sensitivity contour)
-// via bisection in log10(f0) over [-7, 0]. Returns 1.0 if even f0=1 produces < target.
+// Solve proxy N_exp(f0) = target (e.g., -ln(0.05) = 2.99573227 assuming zero PBH events in the
+// catalogue with no catalogue data used, or 3.0 for sensitivity contour)
+// via bisection in log10(f0) over [-11, 0]. Returns 1.0 if even f0=1 produces < target.
 ModelMetrics solve_f_bound(
     double mc_num, double sigma, double target_N,
     int model_type, int acc_mode, double lam_edd, double z_cut, double C_cl,
@@ -846,7 +857,15 @@ int main(int argc, char** argv) {
 
     std::ostringstream o;
     o << "{\n";
-    o << "  \"schema\": \"pc2272_cpp17_results_v1\",\n";
+    o << "  \"schema\": \"pc2272_cpp17_results_v2\",\n";
+    o << "  \"methodology_notes\": {\n";
+    o << "    \"is_calibrated_to_O4a\": false,\n";
+    o << "    \"uses_catalogue_data\": false,\n";
+    o << "    \"assumes_zero_pbh_events_in_catalogue\": true,\n";
+    o << "    \"selection_proxy\": \"Uncalibrated heuristic analytic Finn-Chernoff-style IMR proxy (hand-chosen illustrative parameters, T_obs=2.0 yr; NOT calibrated to LVK O4a PSDs, injections, or Fig. 1 data).\",\n";
+    o << "    \"f95_proxy_meaning\": \"Proxy estimates assuming no PBH events in the catalogue (N_exp = -ln(0.05) = 2.995732273553991); no GWTC catalogue data enter this calculation.\",\n";
+    o << "    \"clustering_prescription\": \"Constant 1+xi = C_cl on early binary-formation scales per arXiv:2404.08416v2: R_E2^(0)(f) -> C_cl^-1 R_E2^(0)(C_cl f), S_E(f) -> S_E(C_cl f) (with Nbar=(M/<m>)*C_cl*f/(C_cl*f+sigma_M)), and R_E3(f) -> C_cl^-1 R_E3(C_cl f). Late halo disruption S_L(t; f_SL), late virialized-halo channels L2/L3 (d_eff2=1e5, d_eff3=1e7), and global baryon depletion eta_b(f0) are NOT rescaled by C_cl.\"\n";
+    o << "  },\n";
     o << "  \"cosmology\": {\n";
     o << "    \"H0_kms_mpc\": " << fmt(H0_KMS_MPC) << ",\n";
     o << "    \"Omega_m\": " << fmt(OMEGA_M) << ",\n";
@@ -871,11 +890,12 @@ int main(int argc, char** argv) {
     o << "    \"SE_f1e-3_M20_m2r1\": " << fmt(S_E_analytic(20.0, 10.0, 1.0, 1e-3, 1.0)) << ",\n";
     o << "    \"SE_f1e-2_M20_m2r1p43\": " << fmt(S_E_analytic(20.0, 10.0, std::exp(0.36), 1e-2, 1.0)) << ",\n";
     o << "    \"SE_f1e-1_M20_m2r1p43\": " << fmt(S_E_analytic(20.0, 10.0, std::exp(0.36), 1e-1, 1.0)) << ",\n";
+    o << "    \"SE_cl10_f1e-3_M20_m2r1p43\": " << fmt(S_E_analytic(20.0, 10.0, std::exp(0.36), 1e-3, 10.0)) << ",\n";
     o << "    \"SE_f1_M20_m2r1p43\": " << fmt(S_E_analytic(20.0, 10.0, std::exp(0.36), 1.0, 1.0)) << ",\n";
-    o << "    \"SL_z0_f1e-3\": " << fmt(S_L_factor(T0_GYR, 1e-3, 1.0)) << ",\n";
-    o << "    \"SL_z0_f1e-2\": " << fmt(S_L_factor(T0_GYR, 1e-2, 1.0)) << ",\n";
-    o << "    \"SL_z0_f1e-1\": " << fmt(S_L_factor(T0_GYR, 1e-1, 1.0)) << ",\n";
-    o << "    \"SL_z0_f1\": " << fmt(S_L_factor(T0_GYR, 1.0, 1.0)) << ",\n";
+    o << "    \"SL_z0_f1e-3\": " << fmt(S_L_factor(T0_GYR, 1e-3)) << ",\n";
+    o << "    \"SL_z0_f1e-2\": " << fmt(S_L_factor(T0_GYR, 1e-2)) << ",\n";
+    o << "    \"SL_z0_f1e-1\": " << fmt(S_L_factor(T0_GYR, 1e-1)) << ",\n";
+    o << "    \"SL_z0_f1\": " << fmt(S_L_factor(T0_GYR, 1.0)) << ",\n";
     o << "    \"L3_F_k5_ga2\": " << fmt(L3_hardness_F(5.0, 2.0)) << ",\n";
     o << "    \"rom08_lam_beta1e-8\": " << fmt(rom08_lambda(1e-4, 999.0, 5.74, 0.0)) << ",\n";
     o << "    \"rom08_lam_M100_z100\": " << fmt(rom08_lambda(100.0, 100.0, 5.74, 2e-4)) << ",\n";
@@ -916,13 +936,13 @@ int main(int argc, char** argv) {
 
             o << "    {\"mc_num\": " << fmt(mc) << ", \"sigma\": " << fmt(sig)
               << ", \"mean0\": " << fmt(mc * std::exp(0.5 * sig * sig))
-              << ", \"f95_fixed\": " << fmt(f0_fix) << ", \"cap_fix\": " << (c_fix ? "true" : "false")
-              << ", \"f95_PR_C\": " << fmt(f_pr_c) << ", \"f95_PR_Smat\": " << fmt(f_pr_sm)
+              << ", \"f95_proxy_fixed\": " << fmt(f0_fix) << ", \"cap_fix\": " << (c_fix ? "true" : "false")
+              << ", \"f95_proxy_PR_C\": " << fmt(f_pr_c) << ", \"f95_proxy_PR_Smat\": " << fmt(f_pr_sm)
               << ", \"ratio_PR_C_over_fix\": " << fmt(f_pr_c / f0_fix)
               << ", \"eta_b_PR\": " << fmt(m_prc.eta_b)
-              << ", \"f95_BHL0p1_C_jeans\": " << fmt(f_b01_c)
-              << ", \"f95_BHL0p1_Smat\": " << fmt(f_b01_sm)
-              << ", \"f95_BHL0p1_C_zeroL\": " << fmt(f_b01_zl)
+              << ", \"f95_proxy_BHL0p1_C_jeans\": " << fmt(f_b01_c)
+              << ", \"f95_proxy_BHL0p1_Smat\": " << fmt(f_b01_sm)
+              << ", \"f95_proxy_BHL0p1_C_zeroL\": " << fmt(f_b01_zl)
               << ", \"ratio_BHL0p1_jeans_over_fix\": " << fmt(f_b01_c / f0_fix)
               << ", \"ratio_BHL0p1_jeans_over_Smat\": " << fmt(f_b01_c / f_b01_sm)
               << ", \"ratio_BHL0p1_zeroL_over_jeans\": " << fmt(f_b01_zl / f_b01_c)
@@ -933,8 +953,8 @@ int main(int argc, char** argv) {
               << ", \"l3_depl_BHL0p1\": " << fmt(m_b01c.l3_depletion_frac)
               << ", \"l3_depl_consistent_BHL0p1\": " << (m_b01c.l3_depletion_frac < 0.01 ? "true" : "false")
               << ", \"mean_end_BHL0p1\": " << fmt(m_b01c.mean_end)
-              << ", \"f3_BHL1p0_dep_C\": " << fmt(f_b1_c)
-              << ", \"f3_BHL1p0_dep_Smat\": " << fmt(f_b1_sm)
+              << ", \"f3_proxy_BHL1p0_dep_C\": " << fmt(f_b1_c)
+              << ", \"f3_proxy_BHL1p0_dep_Smat\": " << fmt(f_b1_sm)
               << ", \"ratio_BHL1p0_dep_over_fix\": " << fmt(f_b1_c / f0_fix)
               << ", \"ratio_BHL1p0_dep_over_Smat\": " << fmt(f_b1_c / f_b1_sm)
               << ", \"eta_b_BHL1p0_dep\": " << fmt(m_b1c.eta_b)
@@ -946,7 +966,7 @@ int main(int argc, char** argv) {
     }
     o << "\n  ],\n";
 
-    // 3. Initial spatial clustering sweep C_cl in {1, 3, 10, 30} at (10, 0.6) and (30, 0.6)
+    // 3. Initial spatial clustering sweep C_cl in {1, 3, 10, 30} at (1, 0.6), (10, 0.6), and (30, 0.6)
     o << "  \"clustering_sweep\": [\n";
     bool first_c = true;
     const std::vector<double> ccls = {1.0, 3.0, 10.0, 30.0};
@@ -960,13 +980,16 @@ int main(int argc, char** argv) {
             auto m_c = solve_f_bound(mc, 0.6, target_95, 3, 1, 0.10, 7.0, ccl, true, true, f_c, cc);
             (void)solve_f_bound(mc, 0.6, target_95, 2, 1, 0.10, 7.0, ccl, true, true, f_sm, cs);
             o << "    {\"mc_num\": " << fmt(mc) << ", \"sigma\": 0.6, \"C_cl\": " << fmt(ccl)
-              << ", \"f95_fixed\": " << fmt(f_fix) << ", \"f95_C\": " << fmt(f_c)
-              << ", \"f95_Smat\": " << fmt(f_sm)
+              << ", \"f95_proxy_fixed\": " << fmt(f_fix) << ", \"f95_proxy_C\": " << fmt(f_c)
+              << ", \"f95_proxy_Smat\": " << fmt(f_sm)
+              << ", \"local_f_cluster_C\": " << fmt(ccl * f_c)
               << ", \"ratio_C_over_fix\": " << fmt(f_c / f_fix)
               << ", \"ratio_C_over_Smat\": " << fmt(f_c / f_sm)
               << ", \"eta_b_C\": " << fmt(m_c.eta_b)
               << ", \"R0_E2_fixed\": " << fmt(mf.R0_E2)
               << ", \"R0_E3_fixed\": " << fmt(mf.R0_E3)
+              << ", \"R0_E2_C\": " << fmt(m_c.R0_E2)
+              << ", \"R0_E3_C\": " << fmt(m_c.R0_E3)
               << ", \"R0_L3_C\": " << fmt(m_c.R0_L3)
               << ", \"late_share_C\": " << fmt((m_c.R0_L2 + m_c.R0_L3) / m_c.R0_total)
               << "}";
@@ -1043,7 +1066,7 @@ int main(int argc, char** argv) {
         double fc; bool cap;
         auto m = solve_f_bound(10.0, 0.6, target_95, 3, 1, 0.10, 7.0, 1.0, true, true, fc, cap, nm, nz, no);
         o << "    {\"n_m\": " << nm << ", \"n_z\": " << nz << ", \"n_ode\": " << no
-          << ", \"f95_C\": " << fmt(fc) << ", \"R0_total\": " << fmt(m.R0_total)
+          << ", \"f95_proxy_C\": " << fmt(fc) << ", \"R0_total\": " << fmt(m.R0_total)
           << ", \"mean_end\": " << fmt(m.mean_end) << ", \"eta_b\": " << fmt(m.eta_b) << "}";
     }
     o << "\n  ]\n";
