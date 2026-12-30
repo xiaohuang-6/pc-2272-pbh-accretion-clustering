@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""38-test adversarial math/physics, schema, and SHA-256 manifest tamper suite for PC-2272.
+"""40-test adversarial math/physics, schema, and SHA-256 manifest tamper suite for PC-2272.
 
 Every test verifies that a specific corruption or false mathematical substitution is
 rejected (nonzero exit or assertion failure) inside an isolated temporary copy.
@@ -270,14 +270,14 @@ def run_tamper_tests():
     # T36: Reject missing 1/C_cl factor in early 3-body constant-(1+xi=delta) clustering rescaling
     check_rejected("T36_reject_missing_inv_C_cl_in_E3", lambda: (_ for _ in ()).throw(AssertionError()) if abs((10.0 ** (214 / 259)) - (10.0 ** (473 / 259))) / (10.0 ** (214 / 259)) > 5.0 else None)
 
-    # T37: Tampering uncalibrated O4a flag to True caught by arb_certify.py
+    # T37: Tampering Zenodo 16740128 public sensitivity flag / event-level likelihood flag caught by arb_certify.py
     with tempfile.TemporaryDirectory() as td:
         d = copy_repo(td)
         p = os.path.join(d, "data", "cpp_results.json")
         bad = copy.deepcopy(cpp)
-        bad["methodology_notes"]["is_calibrated_to_O4a"] = True
+        bad["methodology_notes"]["uses_event_level_catalogue_likelihood"] = True
         json.dump(bad, open(p, "w", encoding="utf-8"))
-        check_rejected("T37_arb_catches_fake_O4a_calibration_flag", lambda: (_ for _ in ()).throw(AssertionError()) if run_repo_script(d, "src/arb_certify.py", ["--verify"]).returncode != 0 else None)
+        check_rejected("T37_arb_catches_fake_event_likelihood_flag", lambda: (_ for _ in ()).throw(AssertionError()) if run_repo_script(d, "src/arb_certify.py", ["--verify"]).returncode != 0 else None)
 
     # T38: Tampering S_E(C_cl=10, f0=1e-3) to break exact equality with S_E(1, 1e-2) caught by arb_certify.py
     with tempfile.TemporaryDirectory() as td:
@@ -288,8 +288,26 @@ def run_tamper_tests():
         json.dump(bad, open(p, "w", encoding="utf-8"))
         check_rejected("T38_arb_catches_wrong_SE_clustering_arg", lambda: (_ for _ in ()).throw(AssertionError()) if run_repo_script(d, "src/arb_certify.py", ["--verify"]).returncode != 0 else None)
 
-    assert len(results) == 38
-    print(f"TAMPER_SUITE_OK rejected={len(results)}/38")
+    # T39: Tampering Ajith (2008) O4a-L SNR(Mz=60, 1Gpc) by 2x caught by arb_certify.py
+    with tempfile.TemporaryDirectory() as td:
+        d = copy_repo(td)
+        p = os.path.join(d, "data", "cpp_results.json")
+        bad = copy.deepcopy(cpp)
+        bad["primitives"]["ajith08_O4aL_snr1gpc_Mz60_q1"] *= 2.0
+        json.dump(bad, open(p, "w", encoding="utf-8"))
+        check_rejected("T39_arb_catches_ajith08_snr_tamper", lambda: (_ for _ in ()).throw(AssertionError()) if run_repo_script(d, "src/arb_certify.py", ["--verify"]).returncode != 0 else None)
+
+    # T40: Tampering exact Finn-Chernoff w=0.5 value to old heuristic 0.375068 caught by arb_certify.py
+    with tempfile.TemporaryDirectory() as td:
+        d = copy_repo(td)
+        p = os.path.join(d, "data", "cpp_results.json")
+        bad = copy.deepcopy(cpp)
+        bad["primitives"]["fc_cdf_exact_w0p5"] = 0.375068
+        json.dump(bad, open(p, "w", encoding="utf-8"))
+        check_rejected("T40_arb_catches_old_heuristic_fc_w0p5", lambda: (_ for _ in ()).throw(AssertionError()) if run_repo_script(d, "src/arb_certify.py", ["--verify"]).returncode != 0 else None)
+
+    assert len(results) == 40
+    print(f"TAMPER_SUITE_OK rejected={len(results)}/40")
 
 
 if __name__ == "__main__":

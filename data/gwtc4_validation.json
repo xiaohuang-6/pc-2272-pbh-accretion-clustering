@@ -1,0 +1,254 @@
+{
+  "ajith08_source": "arXiv:0710.2335 / Phys. Rev. D 77 (2008) 104017, Eqs. (41)-(46) & Table 1",
+  "approx_run_durations_yr": {
+    "O1": 0.1687034915655305,
+    "O2": 0.40960930050890115,
+    "O3": 0.9615404766183527,
+    "O4a": 0.5831725634364017
+  },
+  "fc_range_over_horizon": 0.44154450213202817,
+  "fc_theta_sq_mean": 2.560000000000001,
+  "hdf5_filename": "mixture-semi_o1_o2-real_o3_o4a-cartesian_spins_20250503134659UTC.hdf",
+  "hdf5_md5": "6159fcfc4f8c2ca3f100c8ddb656e584",
+  "n_found_o12_snr_gt_10": 369995,
+  "n_found_o3_far_lt_1": 221324,
+  "n_found_o4a_far_lt_1": 474603,
+  "n_found_total": 1065922,
+  "psd_source_files": {
+    "O1_H": "psd-O1-H.cvs.gz",
+    "O1_L": "psd-O1-L.csv.gz",
+    "O2_H": "psd-O2-H.csv.gz",
+    "O2_L": "psd-O2-L.csv.gz",
+    "O3_H": "psd-O3-H.csv.gz",
+    "O3_L": "psd-O3-L.csv.gz",
+    "O4a_H": "psd-O4-2023_09_v1-H.txt.gz",
+    "O4a_L": "psd-O4-2023_09_v1-L.txt.gz"
+  },
+  "schema": "pc2272_gwtc4_validation_v1",
+  "searches": [
+    "o3_cwb",
+    "o3_gstlal",
+    "o3_mbta",
+    "o3_pycbc_bbh",
+    "o3_pycbc_hyperbank",
+    "o4a_cwb-bbh",
+    "o4a_gstlal",
+    "o4a_mbta",
+    "o4a_pycbc"
+  ],
+  "selection_threshold": "semianalytic O1+O2 SNR_net > 10 OR real O3+O4a FAR < 1/yr",
+  "source": "GWTC-4.0 Cumulative Search Sensitivity Estimates (Zenodo 16740128, CC-BY-4.0)",
+  "spin_prior_lowspin_check": "isotropic uniform |s| in [0, 0.25]",
+  "spin_prior_primary": "truncated Gaussian p(s) propto exp(-2 s^2) on [0,1] (arXiv:2508.10638 Eq. 25)",
+  "table_dims": {
+    "nM": 20,
+    "nQ": 5,
+    "nZ": 6
+  },
+  "total_analysis_time_s": 66997600.0,
+  "total_analysis_time_yr": 2.123025832129186,
+  "total_generated": 1130738485.0,
+  "validation_q_0p8_to_1p0": [
+    {
+      "M_hi": 2.753832735420978,
+      "M_lo": 2.0,
+      "M_mid": 2.3468415947485584,
+      "VT_ajith08_psd_fc_gpc3yr": 0.018013190940837774,
+      "VT_gwtc4_inj_gpc3yr": 0.006933453253407372,
+      "VT_gwtc4_lowspin_gpc3yr": 0.014256394195533113,
+      "n_found_q0p8_1": 2404,
+      "ratio_ajith_over_inj": 2.598011450064278
+    },
+    {
+      "M_hi": 3.7917973673380927,
+      "M_lo": 2.753832735420978,
+      "M_mid": 3.231404604233076,
+      "VT_ajith08_psd_fc_gpc3yr": 0.040636737264646935,
+      "VT_gwtc4_inj_gpc3yr": 0.018562938187650396,
+      "VT_gwtc4_lowspin_gpc3yr": 0.025961263447752948,
+      "n_found_q0p8_1": 10383,
+      "ratio_ajith_over_inj": 2.1891328222857447
+    },
+    {
+      "M_hi": 5.220987858129361,
+      "M_lo": 3.7917973673380927,
+      "M_mid": 4.449373890263558,
+      "VT_ajith08_psd_fc_gpc3yr": 0.08968776201194319,
+      "VT_gwtc4_inj_gpc3yr": 0.05389968888713343,
+      "VT_gwtc4_lowspin_gpc3yr": 0.05830925067446081,
+      "n_found_q0p8_1": 26530,
+      "ratio_ajith_over_inj": 1.6639755045664621
+    },
+    {
+      "M_hi": 7.1888636374760475,
+      "M_lo": 5.220987858129361,
+      "M_mid": 6.126415735567586,
+      "VT_ajith08_psd_fc_gpc3yr": 0.19471647781036205,
+      "VT_gwtc4_inj_gpc3yr": 0.12170568399079469,
+      "VT_gwtc4_lowspin_gpc3yr": 0.12237623236570229,
+      "n_found_q0p8_1": 5900,
+      "ratio_ajith_over_inj": 1.5998963353682774
+    },
+    {
+      "M_hi": 9.898464007679534,
+      "M_lo": 7.1888636374760475,
+      "M_mid": 8.435562101702104,
+      "VT_ajith08_psd_fc_gpc3yr": 0.4210386303496317,
+      "VT_gwtc4_inj_gpc3yr": 0.26077301430553146,
+      "VT_gwtc4_lowspin_gpc3yr": 0.2709095405847377,
+      "n_found_q0p8_1": 4654,
+      "ratio_ajith_over_inj": 1.6145789911233952
+    },
+    {
+      "M_hi": 13.629357107367108,
+      "M_lo": 9.898464007679534,
+      "M_mid": 11.615063528671918,
+      "VT_ajith08_psd_fc_gpc3yr": 0.8993347183366134,
+      "VT_gwtc4_inj_gpc3yr": 0.5277522697186353,
+      "VT_gwtc4_lowspin_gpc3yr": 0.5445602297345309,
+      "n_found_q0p8_1": 4143,
+      "ratio_ajith_over_inj": 1.7040849844493946
+    },
+    {
+      "M_hi": 18.766484882505058,
+      "M_lo": 13.629357107367108,
+      "M_mid": 15.99297108462551,
+      "VT_ajith08_psd_fc_gpc3yr": 1.9078583570788101,
+      "VT_gwtc4_inj_gpc3yr": 1.0643005485326726,
+      "VT_gwtc4_lowspin_gpc3yr": 1.066569983771912,
+      "n_found_q0p8_1": 4374,
+      "ratio_ajith_over_inj": 1.792593604982288
+    },
+    {
+      "M_hi": 25.83988019911267,
+      "M_lo": 18.766484882505058,
+      "M_mid": 22.02098365474144,
+      "VT_ajith08_psd_fc_gpc3yr": 3.98721436350749,
+      "VT_gwtc4_inj_gpc3yr": 2.2336187186972856,
+      "VT_gwtc4_lowspin_gpc3yr": 2.417153590450363,
+      "n_found_q0p8_1": 7918,
+      "ratio_ajith_over_inj": 1.7850917572149265
+    },
+    {
+      "M_hi": 35.579353985836406,
+      "M_lo": 25.83988019911267,
+      "M_mid": 30.321052827298637,
+      "VT_ajith08_psd_fc_gpc3yr": 8.179282554120249,
+      "VT_gwtc4_inj_gpc3yr": 4.520390092591568,
+      "VT_gwtc4_lowspin_gpc3yr": 4.598880405407001,
+      "n_found_q0p8_1": 15230,
+      "ratio_ajith_over_inj": 1.8094196267541625
+    },
+    {
+      "M_hi": 48.98979485566358,
+      "M_lo": 35.579353985836406,
+      "M_mid": 41.7495539241219,
+      "VT_ajith08_psd_fc_gpc3yr": 16.11116603058653,
+      "VT_gwtc4_inj_gpc3yr": 9.54097054333507,
+      "VT_gwtc4_lowspin_gpc3yr": 9.895480248749074,
+      "n_found_q0p8_1": 31968,
+      "ratio_ajith_over_inj": 1.6886296794869708
+    },
+    {
+      "M_hi": 67.45485038754227,
+      "M_lo": 48.98979485566358,
+      "M_mid": 57.485644142735104,
+      "VT_ajith08_psd_fc_gpc3yr": 29.789895404345835,
+      "VT_gwtc4_inj_gpc3yr": 17.979221346841133,
+      "VT_gwtc4_lowspin_gpc3yr": 17.81844815959042,
+      "n_found_q0p8_1": 62921,
+      "ratio_ajith_over_inj": 1.6569068720865259
+    },
+    {
+      "M_hi": 92.87968758006919,
+      "M_lo": 67.45485038754227,
+      "M_mid": 79.15292432851255,
+      "VT_ajith08_psd_fc_gpc3yr": 50.643536753820754,
+      "VT_gwtc4_inj_gpc3yr": 30.504626749563304,
+      "VT_gwtc4_lowspin_gpc3yr": 29.80202108467991,
+      "n_found_q0p8_1": 112413,
+      "ratio_ajith_over_inj": 1.6601919823374254
+    },
+    {
+      "M_hi": 127.8875620568339,
+      "M_lo": 92.87968758006919,
+      "M_mid": 108.98695706007872,
+      "VT_ajith08_psd_fc_gpc3yr": 74.46793327151252,
+      "VT_gwtc4_inj_gpc3yr": 43.50226580996584,
+      "VT_gwtc4_lowspin_gpc3yr": 42.23625275922711,
+      "n_found_q0p8_1": 117959,
+      "ratio_ajith_over_inj": 1.7118173475564764
+    },
+    {
+      "M_hi": 176.09047742264542,
+      "M_lo": 127.8875620568339,
+      "M_mid": 150.0659250429826,
+      "VT_ajith08_psd_fc_gpc3yr": 89.8778911925375,
+      "VT_gwtc4_inj_gpc3yr": 49.54515840637888,
+      "VT_gwtc4_lowspin_gpc3yr": 49.07513338338441,
+      "n_found_q0p8_1": 61224,
+      "ratio_ajith_over_inj": 1.8140600228854213
+    },
+    {
+      "M_hi": 242.46186056119492,
+      "M_lo": 176.09047742264542,
+      "M_mid": 206.62822842729813,
+      "VT_ajith08_psd_fc_gpc3yr": 89.73661317849421,
+      "VT_gwtc4_inj_gpc3yr": 37.742851669480025,
+      "VT_gwtc4_lowspin_gpc3yr": 36.88408153845886,
+      "n_found_q0p8_1": 24584,
+      "ratio_ajith_over_inj": 2.3775790436910165
+    },
+    {
+      "M_hi": 333.84970435224744,
+      "M_lo": 242.46186056119492,
+      "M_mid": 284.50978975256857,
+      "VT_ajith08_psd_fc_gpc3yr": 69.68312164043851,
+      "VT_gwtc4_inj_gpc3yr": 21.410651378809515,
+      "VT_gwtc4_lowspin_gpc3yr": 19.70830881809571,
+      "n_found_q0p8_1": 7176,
+      "ratio_ajith_over_inj": 3.2546007315501426
+    },
+    {
+      "M_hi": 459.683122277917,
+      "M_lo": 333.84970435224744,
+      "M_mid": 391.7461862841814,
+      "VT_ajith08_psd_fc_gpc3yr": 40.959206909065884,
+      "VT_gwtc4_inj_gpc3yr": 10.01731129151707,
+      "VT_gwtc4_lowspin_gpc3yr": 10.145306551025275,
+      "n_found_q0p8_1": 1673,
+      "ratio_ajith_over_inj": 4.088842376671598
+    },
+    {
+      "M_hi": 632.9452150247265,
+      "M_lo": 459.683122277917,
+      "M_mid": 539.4017358828519,
+      "VT_ajith08_psd_fc_gpc3yr": 16.554498205137516,
+      "VT_gwtc4_inj_gpc3yr": 4.357970468680468,
+      "VT_gwtc4_lowspin_gpc3yr": 5.334773283578655,
+      "n_found_q0p8_1": 620,
+      "ratio_ajith_over_inj": 3.7986714972279256
+    },
+    {
+      "M_hi": 871.5126264315804,
+      "M_lo": 632.9452150247265,
+      "M_mid": 742.711078908549,
+      "VT_ajith08_psd_fc_gpc3yr": 2.811172885499207,
+      "VT_gwtc4_inj_gpc3yr": 1.2191596429748737,
+      "VT_gwtc4_lowspin_gpc3yr": 1.3932048539390856,
+      "n_found_q0p8_1": 156,
+      "ratio_ajith_over_inj": 2.305828364396691
+    },
+    {
+      "M_hi": 1200.0,
+      "M_lo": 871.5126264315804,
+      "M_mid": 1022.6510410290973,
+      "VT_ajith08_psd_fc_gpc3yr": 0.061091294176008545,
+      "VT_gwtc4_inj_gpc3yr": 0.26473902597854426,
+      "VT_gwtc4_lowspin_gpc3yr": 0.20844685289585746,
+      "n_found_q0p8_1": 36,
+      "ratio_ajith_over_inj": 0.23076044021163575
+    }
+  ],
+  "zenodo_doi": "10.5281/zenodo.16740128"
+}

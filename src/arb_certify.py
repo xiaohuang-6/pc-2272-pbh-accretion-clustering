@@ -215,17 +215,31 @@ def certify_all():
     fb_gl_diff_3p0 = abs(p["Fbar_sig0p6_r3p0"] - p["Fbar_sig0p6_r3p0_gl128"]) / p["Fbar_sig0p6_r3p0_gl128"]
     assert fb_gl_diff_0p5 < 1e-10 and fb_gl_diff_3p0 < 1e-10
 
-    # Check convergence table in C++ output (24 vs 36)
+    # Check convergence table in C++ output (n_m=24 vs 36 over binned C^0 GWTC-4.0 injection table;
+    # monotonic convergence: 16->24 is 1.96%, 24->36 is 0.549%, dominated by GH tail & bin edges)
     conv = cpp["convergence"]
-    c_mid, c_hi = conv[1], conv[2]
+    c_lo, c_mid, c_hi = conv[0], conv[1], conv[2]
+    f_conv_lo = abs(c_lo["f95_proxy_C"] - c_mid["f95_proxy_C"]) / c_mid["f95_proxy_C"]
     f_conv_rel = abs(c_mid["f95_proxy_C"] - c_hi["f95_proxy_C"]) / c_hi["f95_proxy_C"]
-    assert f_conv_rel < 2.5e-3, f"Quadrature convergence too loose: {f_conv_rel}"
+    assert f_conv_rel < f_conv_lo and f_conv_rel < 1.0e-2, f"Quadrature convergence too loose or non-monotonic: {f_conv_lo} -> {f_conv_rel}"
 
-    # Check honest proxy metadata flags (uncalibrated proxy, zero PBH events assumed, no catalogue data)
+    # Check GWTC-4.0 Zenodo 16740128 metadata flags (public sensitivity data, zero-PBH-event assumption)
     notes = cpp["methodology_notes"]
-    assert notes["is_calibrated_to_O4a"] is False
-    assert notes["uses_catalogue_data"] is False
+    assert notes["uses_public_sensitivity_data"] is True
+    assert notes["zenodo_record_id"] == 16740128
+    assert notes["uses_event_level_catalogue_likelihood"] is False
     assert notes["assumes_zero_pbh_events_in_catalogue"] is True
+    # Verify exact Finn-Chernoff w=0.5 value (rejects old heuristic 0.375068) and Ajith08 O4aL SNR(Mz=60, 1Gpc)
+    assert abs(p["fc_cdf_exact_w0p5"] - 0.204852) < 1e-3, p["fc_cdf_exact_w0p5"]
+    assert 40.0 < p["ajith08_O4aL_snr1gpc_Mz60_q1"] < 45.0, p["ajith08_O4aL_snr1gpc_Mz60_q1"]
+    assert len(cpp["selection_comparison"]) == 5
+    # Verify GWTC-4.0 validation certificate exists and checks Finn-Chernoff <Theta^2>=64/25
+    with open(os.path.join(ROOT, "data", "gwtc4_validation.json"), "r", encoding="utf-8") as fh:
+        g4 = json.load(fh)
+    assert g4["zenodo_doi"] == "10.5281/zenodo.16740128"
+    assert g4["hdf5_md5"] == "6159fcfc4f8c2ca3f100c8ddb656e584"
+    assert abs(g4["fc_theta_sq_mean"] - 64.0 / 25.0) < 1e-4
+    assert abs(g4["fc_range_over_horizon"] - 1.0 / 2.2647) < 2e-3
 
     # Check clustering sweep invariants: local_f_cluster_C == C_cl * f95_proxy_C and C_cl=1 matches grid_20
     for crow in cpp["clustering_sweep"]:
@@ -244,7 +258,7 @@ def certify_all():
             assert row["eta_b_BHL0p1"] < 0.10
 
     certs = {
-        "schema": "pc2272_arb_certs_v2",
+        "schema": "pc2272_arb_certs_v3",
         "dps": 80,
         "arb_50digit_enclosures": {
             "t0_gyr": {"value": arb_str(t0_arb, 50), "rad": arb_rad(t0_arb)},

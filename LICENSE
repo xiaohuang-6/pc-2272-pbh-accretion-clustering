@@ -3,3 +3,7 @@ Dual-licensed materials in this repository:
 - Source code and scripts: Apache License, Version 2.0 (Apache-2.0), https://www.apache.org/licenses/LICENSE-2.0
 
 Copyright (c) 2026 Xiao Huang (xiaohuang-6)
+
+Derived tables in src/gwtc4_vt_table.hpp and data/gwtc4_validation.json incorporate
+official public LVK GWTC-4.0 Cumulative Search Sensitivity Estimates
+(DOI: 10.5281/zenodo.16740128, licensed under CC BY 4.0 by the LIGO-Virgo-KAGRA Collaboration).

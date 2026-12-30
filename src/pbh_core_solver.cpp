@@ -1,9 +1,11 @@
 // Independent zero-dependency ISO C++17 deterministic solver for PC-2272.
 // Joint accretion, initial spatial clustering, halo disruption, early 2-body/3-body
 // (exact Fbar from arXiv:2404.08416 Eqs. 75 & corrected 80), late halo 2-body/3-body
-// (arXiv:2607.06737 Eqs. 19-21), finite-baryon depletion, and uncalibrated heuristic analytic
-// Finn-Chernoff-style IMR selection proxy (zero-PBH-event N_exp = -ln 0.05 proxy estimates;
-// no gravitational-wave catalogue data enter this calculation).
+// (arXiv:2607.06737 Eqs. 19-21), finite-baryon depletion, and official public LVK GWTC-4.0
+// O1-O4a cumulative search sensitivity estimates (Zenodo 16740128, CC-BY-4.0; 1,065,922 found
+// injections, T_obs = 2.123026 yr) plus independent zero-free-parameter Ajith (2008) IMRPhenomA +
+// Zenodo 16740128 O1-O4a PSD + exact Finn-Chernoff (1993) CDF cross-check.
+// Note: zero-PBH-event catalogue assumption (N_exp = -ln 0.05) still applies (no event-level likelihood).
 //
 // Compile: g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror pbh_core_solver.cpp -o pbh_core_solver
 // Run:     ./pbh_core_solver <output_json_path>
@@ -19,6 +21,7 @@
 #include <sstream>
 #include <string>
 #include <vector>
+#include "gwtc4_vt_table.hpp"
 
 namespace {
 
@@ -544,28 +547,173 @@ double L3_hardness_F(double kappa, double gamma_a = 2.0) {
     return pref * br;
 }
 
-// Uncalibrated heuristic analytic Finn-Chernoff-style IMR detection-probability proxy p_det(m1, m2, z).
-// Hand-chosen illustrative parameters (NOT calibrated to LVK O4a PSDs, injections, or catalogue data)
-// mimic the qualitative inspiral-to-ringdown mass turnover of ground-based interferometers with T_obs = 2.0 yr.
-double p_det_finn_chernoff_dl(double m1, double m2, double z, double dl) {
-    double M = m1 + m2;
-    double mc = std::pow(m1 * m2, 0.6) / std::pow(M, 0.2);
-    double mc_z = (1.0 + z) * mc;
-    double M_z = (1.0 + z) * M;
-    // Illustrative heuristic IMR horizon distance d_h (in Gpc; uncalibrated to O4a PSDs/injections)
-    double dh_insp = 2.9 * std::pow(mc_z / 20.0, 5.0 / 6.0);
-    double imr_taper = 1.0 / std::pow(1.0 + std::pow(M_z / 160.0, 2.2), 1.35);
-    double dh_gpc = dh_insp * imr_taper * (1.0 + 0.35 * std::exp(-0.5 * std::pow((M_z - 90.0) / 55.0, 2.0)));
-    if (dh_gpc <= 1e-12) return 0.0;
-    double w = dl / dh_gpc;
+// Exact single-detector Finn-Chernoff (1993) projection-factor CDF P(Theta > 4w)
+// interpolated from deterministic 4D Gauss-Legendre table in gwtc4_vt_table.hpp (<Theta^2>=2.56).
+double fc_cdf_exact(double w) {
+    if (w <= 0.0) return 1.0;
     if (w >= 1.0) return 0.0;
-    double omw = 1.0 - w;
-    // Heuristic angular-averaging rolloff (not an exact tabulated Finn-Chernoff CDF)
-    double val = std::pow(omw, 2.0) * (1.0 + 2.0 * w) * std::exp(-1.15 * w * w);
-    return std::min(1.0, std::max(0.0, val));
+    double u = w * (gwtc4::NFC - 1);
+    int idx = std::min(gwtc4::NFC - 2, std::max(0, static_cast<int>(u)));
+    double frac = u - idx;
+    return gwtc4::FC_CDF_P[idx] * (1.0 - frac) + gwtc4::FC_CDF_P[idx + 1] * frac;
 }
 
-// Compute proxy expected detections N_exp (no catalogue data enter) for a given initial f0 and model configuration
+// Ajith et al. (2008, PRD 77, 104017 / arXiv:0710.2335) IMRPhenomA non-spinning amplitude
+// integrated against official Zenodo 16740128 (CC-BY-4.0) 128-bin harmonic-mean PSDs (dL = 1 Gpc).
+double ajith08_snr_1gpc(const std::array<double, gwtc4::NPSD>& psd, double Mz, double eta, double f_lo = 20.0) {
+    constexpr double MTSUN_S = 4.925490947641267e-6;
+    constexpr double MPC_S = 3.0856775814913673e22 / 299792458.0;
+    double Ms = Mz * MTSUN_S;
+    double ds = 1000.0 * MPC_S;
+    double fm = (0.29740 * eta * eta + 0.044810 * eta + 0.095560) / (PI * Ms);
+    double fr = (0.59411 * eta * eta + 0.089794 * eta + 0.19111) / (PI * Ms);
+    double sg = (0.50801 * eta * eta + 0.077515 * eta + 0.022369) / (PI * Ms);
+    double fc = (0.84845 * eta * eta + 0.12848 * eta + 0.27299) / (PI * Ms);
+    if (fc <= f_lo) return 0.0;
+    double C = (std::pow(Ms, 5.0 / 6.0) * std::pow(fm, -7.0 / 6.0) / (ds * std::pow(PI, 2.0 / 3.0))) *
+               std::sqrt(5.0 * eta / 24.0);
+    double w_norm = (0.5 * PI * sg) * std::pow(fr / fm, -2.0 / 3.0);
+    double sum = 0.0;
+    double prev_f = 0.0, prev_y = 0.0;
+    bool has_prev = false;
+    for (int i = 0; i < gwtc4::NPSD; ++i) {
+        double f = gwtc4::PSD_FREQ_HZ[i];
+        if (f < f_lo) continue;
+        double amp = 0.0;
+        if (f < fm) amp = std::pow(f / fm, -7.0 / 6.0);
+        else if (f < fr) amp = std::pow(f / fm, -2.0 / 3.0);
+        else if (f < fc) {
+            double df = f - fr;
+            amp = w_norm * (sg / (2.0 * PI)) / (df * df + 0.25 * sg * sg);
+        }
+        double h = C * amp;
+        double y = (h * h) / psd[i];
+        if (has_prev) sum += 0.5 * (y + prev_y) * (f - prev_f);
+        prev_f = f;
+        prev_y = y;
+        has_prev = true;
+    }
+    return std::sqrt(std::max(0.0, 4.0 * sum));
+}
+
+// Combined O1-O4a HL network detection probability from Zenodo 16740128 PSDs + Ajith (2008) + exact FC CDF.
+// Returns effective time-weighted detection probability (multiplied by T_obs_yr inside N_exp integral).
+double pdet_ajith08_o1234a_weighted(double m1, double m2, double z, double dl_gpc, double snr_thr = 10.0) {
+    if (dl_gpc <= 0.0) return 1.0;
+    double Mz = (1.0 + z) * (m1 + m2);
+    double eta = (m1 * m2) / ((m1 + m2) * (m1 + m2));
+    auto run_pd = [&](const std::array<double, gwtc4::NPSD>& pl, const std::array<double, gwtc4::NPSD>& ph) {
+        double sl = ajith08_snr_1gpc(pl, Mz, eta);
+        double sh = ajith08_snr_1gpc(ph, Mz, eta);
+        double snet = std::hypot(sl, sh);
+        if (snet <= 1e-30) return 0.0;
+        return fc_cdf_exact(snr_thr * dl_gpc / snet);
+    };
+    double vt_sum =
+        gwtc4::RUN_T_YR[0] * run_pd(gwtc4::PSD_O1_L, gwtc4::PSD_O1_H) +
+        gwtc4::RUN_T_YR[1] * run_pd(gwtc4::PSD_O2_L, gwtc4::PSD_O2_H) +
+        gwtc4::RUN_T_YR[2] * run_pd(gwtc4::PSD_O3_L, gwtc4::PSD_O3_H) +
+        gwtc4::RUN_T_YR[3] * run_pd(gwtc4::PSD_O4a_L, gwtc4::PSD_O4a_H);
+    return vt_sum; // units: yr * probability (multiply by dVc/dz/(1+z) * R(z))
+}
+
+// Empirical GWTC-4.0 (Zenodo 16740128, CC-BY-4.0) 3D Delta(VT)(M_tot, q, z_slice) lookup [Gpc^3 yr].
+// sel_mode: 0 = GWTC4_INJ (primary, all spins eq.25, zero outside [1,1000] Msun),
+//           1 = GWTC4_LOWSPIN (|s1|,|s2|<0.25),
+//           2 = GWTC4_INJ_EXTRAP (Newtonian M_c^{5/2} inspiral extrapolation strictly below M_tot=2 Msun).
+double gwtc4_dvt_lookup(double m1, double m2, int z_slice, int sel_mode, double& zbar_out) {
+    double ma = std::max(m1, m2);
+    double mb = std::min(m1, m2);
+    double M = ma + mb;
+    double q = mb / ma;
+    const auto& tbl = (sel_mode == 1) ? gwtc4::DVT_LOWSPIN_GPC3YR : gwtc4::DVT_GPC3YR;
+
+    auto bin_val = [&](int i, int j, int k) {
+        return tbl[i * gwtc4::NQ * gwtc4::NZ + j * gwtc4::NZ + k];
+    };
+    auto zbar_val = [&](int i, int j, int k) {
+        return gwtc4::ZBAR[i * gwtc4::NQ * gwtc4::NZ + j * gwtc4::NZ + k];
+    };
+
+    // Strict injection support check for modes 0 and 1
+    if (sel_mode != 2) {
+        if (mb < 1.0 || ma > 1000.0 || M < gwtc4::M_EDGES[0] || M >= gwtc4::M_EDGES[gwtc4::NM] || q < gwtc4::Q_EDGES[0]) {
+            zbar_out = 0.5 * (gwtc4::Z_EDGES[z_slice] + gwtc4::Z_EDGES[z_slice + 1]);
+            return 0.0;
+        }
+    } else {
+        if (ma > 1000.0 || M >= gwtc4::M_EDGES[gwtc4::NM] || q < gwtc4::Q_EDGES[0]) {
+            zbar_out = 0.5 * (gwtc4::Z_EDGES[z_slice] + gwtc4::Z_EDGES[z_slice + 1]);
+            return 0.0;
+        }
+        // Newtonian inspiral extrapolation M_c^{5/2} strictly below M_tot = 2.0 Msun
+        if (M < gwtc4::M_EDGES[0] || mb < 1.0) {
+            if (M < 4.0) {
+                int j = 0;
+                while (j + 1 < gwtc4::NQ && q >= gwtc4::Q_EDGES[j + 1]) ++j;
+                double v0 = bin_val(0, j, z_slice);
+                if (v0 <= 0.0) {
+                    // Fallback to highest q bin if extreme q bin has 0 found at M~2
+                    for (int jj = gwtc4::NQ - 1; jj >= 0; --jj) {
+                        if (bin_val(0, jj, z_slice) > 0.0) {
+                            v0 = bin_val(0, jj, z_slice);
+                            j = jj;
+                            break;
+                        }
+                    }
+                }
+                zbar_out = zbar_val(0, j, z_slice);
+                double M_ref = std::sqrt(gwtc4::M_EDGES[0] * gwtc4::M_EDGES[1]);
+                double mc = std::pow(ma * mb, 0.6) / std::pow(M, 0.2);
+                double q_ref = 0.5 * (gwtc4::Q_EDGES[j] + std::min(1.0, gwtc4::Q_EDGES[j + 1]));
+                double m1_r = M_ref / (1.0 + q_ref), m2_r = M_ref * q_ref / (1.0 + q_ref);
+                double mc_ref = std::pow(m1_r * m2_r, 0.6) / std::pow(M_ref, 0.2);
+                return v0 * std::pow(mc / mc_ref, 2.5);
+            }
+            zbar_out = 0.5 * (gwtc4::Z_EDGES[z_slice] + gwtc4::Z_EDGES[z_slice + 1]);
+            return 0.0;
+        }
+    }
+
+    int j = 0;
+    while (j + 1 < gwtc4::NQ && q >= gwtc4::Q_EDGES[j + 1]) ++j;
+    double lM = std::log(M);
+    int i0 = 0;
+    while (i0 + 1 < gwtc4::NM && M >= gwtc4::M_EDGES[i0 + 1]) ++i0;
+    zbar_out = zbar_val(i0, j, z_slice);
+
+    // Smooth log-linear interpolation in ln(M) and linear interpolation in q between adjacent bin centers
+    // (eliminates discrete bin-edge jumps in Gauss-Hermite quadrature when both neighbors are positive).
+    auto interp_M = [&](int jj) {
+        double v_cur = bin_val(i0, jj, z_slice);
+        double lc_cur = 0.5 * (std::log(gwtc4::M_EDGES[i0]) + std::log(gwtc4::M_EDGES[i0 + 1]));
+        int i_nb = (lM < lc_cur) ? (i0 - 1) : (i0 + 1);
+        if (i_nb >= 0 && i_nb < gwtc4::NM) {
+            double v_nb = bin_val(i_nb, jj, z_slice);
+            if (v_cur > 0.0 && v_nb > 0.0) {
+                double lc_nb = 0.5 * (std::log(gwtc4::M_EDGES[i_nb]) + std::log(gwtc4::M_EDGES[i_nb + 1]));
+                double t = std::clamp((lM - lc_cur) / (lc_nb - lc_cur), 0.0, 1.0);
+                return std::exp((1.0 - t) * std::log(v_cur) + t * std::log(v_nb));
+            }
+        }
+        return v_cur;
+    };
+    double vm_cur = interp_M(j);
+    double qc_cur = 0.5 * (gwtc4::Q_EDGES[j] + std::min(1.0, gwtc4::Q_EDGES[j + 1]));
+    int j_nb = (q < qc_cur) ? (j - 1) : (j + 1);
+    if (j_nb >= 0 && j_nb < gwtc4::NQ) {
+        double vm_nb = interp_M(j_nb);
+        if (vm_cur > 0.0 && vm_nb > 0.0) {
+            double qc_nb = 0.5 * (gwtc4::Q_EDGES[j_nb] + std::min(1.0, gwtc4::Q_EDGES[j_nb + 1]));
+            double s = std::clamp((q - qc_cur) / (qc_nb - qc_cur), 0.0, 1.0);
+            return (1.0 - s) * vm_cur + s * vm_nb;
+        }
+    }
+    return vm_cur;
+}
+
+// Compute expected detections N_exp assuming zero PBH events in the catalogue (N_exp = -ln 0.05)
+// using official public GWTC-4.0 (Zenodo 16740128) sensitivity data (modes 0-2) or PSD+Ajith08+FC (mode 3).
 struct ModelMetrics {
     double N_exp_total = 0.0;
     double N_exp_E2 = 0.0;
@@ -582,6 +730,7 @@ struct ModelMetrics {
     double eta_b = 0.0;
     double l3_depletion_frac = 0.0;
     double hardening_boost_mean = 1.0;
+    double out_of_support_rate_frac = 0.0;
 };
 
 // Model types:
@@ -590,10 +739,15 @@ struct ModelMetrics {
 //   2 = Matched separable (same baryon depletion, same hardening, frozen S_E/S_L at f0 & initial mass)
 //   3 = Coupled Jeans (same depletion, Jeans aM=const hardening, evolved S_E/S_L/Fbar/late)
 //   4 = Coupled ZeroL (same depletion, zero-L a mu^2 M=const hardening, evolved S_E/S_L/Fbar/late)
+// sel_mode:
+//   0 = GWTC4_INJ (primary, Zenodo 16740128 CC-BY-4.0)
+//   1 = GWTC4_LOWSPIN (|s1|,|s2|<0.25)
+//   2 = GWTC4_INJ_EXTRAP (M_c^{5/2} extrapolation below M_tot=2 Msun)
+//   3 = AJITH08_PSD_FC (zero-free-parameter Zenodo 16740128 PSDs + Ajith 2008 + exact FC CDF)
 ModelMetrics evaluate_model(
     double mc_num, double sigma, double f0,
     int model_type, int acc_mode, double lam_edd, double z_cut, double C_cl,
-    bool use_Fbar, bool include_late, int n_m = 28, int n_z = 20, int n_ode = 400
+    bool use_Fbar, bool include_late, int n_m = 28, int n_z = 20, int n_ode = 400, int sel_mode = 0
 ) {
     ModelMetrics out;
     bool self_dep = (model_type != 1);
@@ -651,8 +805,7 @@ ModelMetrics evaluate_model(
     if ((int)glx_z.size() != n_z) gauss_legendre(n_z, glx_z, glw_z);
     if (glx_d.empty()) gauss_legendre(64, glx_d, glw_d);
 
-    double T_obs_yr = 2.0; // Illustrative effective live time (yr); not calibrated to O1-O4a
-    double z_max = 2.2;
+    double z_max = 3.0;
     double half_z = 0.5 * z_max, mid_z = 0.5 * z_max;
 
     double f_late = (model_type == 0) ? f0 : st.f_end;
@@ -687,14 +840,15 @@ ModelMetrics evaluate_model(
         }
     }
 
-    // Evaluate z=0 differential rates and integrate proxy N_exp over [0, z_max]
-    auto rates_at_z = [&](double z, double& rE2, double& rE3, double& rL2, double& rL3, double& n_det_integrand, double& detE2, double& detE3, double& detL2, double& detL3) {
+    // Evaluate z=0 differential rates and (for sel_mode==3) PSD+Ajith08+FC N_exp integrand at redshift z
+    double oos_rate = 0.0;
+    auto rates_at_z = [&](double z, bool track_oos, double& rE2, double& rE3, double& rL2, double& rL3, double& n_det_integrand, double& detE2, double& detE3, double& detL2, double& detL3) {
         double t_gyr = cosmic_age_gyr(z);
         double tr = t_gyr / T0_GYR;
         // S_L is NOT rescaled by early-scale constant 1+xi = C_cl (arXiv:2404.08416v2)
         double sl = S_L_factor(t_gyr, f_SL);
-        double dl_z = (z > 0.0) ? luminosity_dist_gpc(z, glx_d, glw_d) : 0.0;
-        double dvdz = (z > 0.0) ? (dVc_dz_gpc3(z, glx_d, glw_d) / (1.0 + z)) : 0.0;
+        double dl_z = (z > 0.0 && sel_mode == 3) ? luminosity_dist_gpc(z, glx_d, glw_d) : 0.0;
+        double dvdz = (z > 0.0 && sel_mode == 3) ? (dVc_dz_gpc3(z, glx_d, glw_d) / (1.0 + z)) : 0.0;
         double e2 = 0.0, e3 = 0.0, l2 = 0.0, l3 = 0.0;
         double d_e2 = 0.0, d_e3 = 0.0, d_l2 = 0.0, d_l3 = 0.0;
         double f3_pref = 7.9e4 * (1.0 / (28.0 / 9.0 - 1.0)) * K_HARD_ALPHA1;
@@ -758,16 +912,21 @@ ModelMetrics evaluate_model(
                 e3 += re3;
                 l2 += rl2;
                 l3 += rl3;
+                if (track_oos) {
+                    double ma = std::max(m1, m2), mb = std::min(m1, m2);
+                    if (mb < 1.0 || ma > 1000.0 || M < gwtc4::M_EDGES[0] || M >= gwtc4::M_EDGES[gwtc4::NM] || mb / ma < gwtc4::Q_EDGES[0]) {
+                        oos_rate += (re2 + re3 + rl2 + rl3);
+                    }
+                }
 
-                if (z > 0.0) {
-                    // Detection probability ALWAYS evaluates at the observed accreted masses (m1, m2)!
-                    double pd = p_det_finn_chernoff_dl(m1, m2, z, dl_z);
-                    if (pd > 0.0) {
-                        double fac = T_obs_yr * dvdz * pd;
-                        d_e2 += fac * re2;
-                        d_e3 += fac * re3;
-                        d_l2 += fac * rl2;
-                        d_l3 += fac * rl3;
+                if (z > 0.0 && sel_mode == 3) {
+                    // Independent zero-free-parameter Ajith08 + Zenodo 16740128 PSDs + exact FC CDF
+                    double vt_fac = dvdz * pdet_ajith08_o1234a_weighted(m1, m2, z, dl_z, 10.0);
+                    if (vt_fac > 0.0) {
+                        d_e2 += vt_fac * re2;
+                        d_e3 += vt_fac * re3;
+                        d_l2 += vt_fac * rl2;
+                        d_l3 += vt_fac * rl3;
                     }
                 }
             }
@@ -778,19 +937,82 @@ ModelMetrics evaluate_model(
     };
 
     double dummy = 0.0;
-    rates_at_z(0.0, out.R0_E2, out.R0_E3, out.R0_L2, out.R0_L3, dummy, dummy, dummy, dummy, dummy);
+    rates_at_z(0.0, true, out.R0_E2, out.R0_E3, out.R0_L2, out.R0_L3, dummy, dummy, dummy, dummy, dummy);
     out.R0_total = out.R0_E2 + out.R0_E3 + out.R0_L2 + out.R0_L3;
+    out.out_of_support_rate_frac = (out.R0_total > 0.0) ? (oos_rate / out.R0_total) : 0.0;
 
-    // Integrate N_exp over z in [0, z_max] via Gauss-Legendre
-    for (int k = 0; k < n_z; ++k) {
-        double z = mid_z + half_z * glx_z[k];
-        double r2, r3, rl2, rl3, nt, d2, d3, dl2, dl3;
-        rates_at_z(z, r2, r3, rl2, rl3, nt, d2, d3, dl2, dl3);
-        double w = half_z * glw_z[k];
-        out.N_exp_E2 += w * d2;
-        out.N_exp_E3 += w * d3;
-        out.N_exp_L2 += w * dl2;
-        out.N_exp_L3 += w * dl3;
+    if (sel_mode == 3) {
+        // Integrate N_exp over z in [0, 3.0] via Gauss-Legendre for PSD+Ajith08+FC cross-check
+        for (int k = 0; k < n_z; ++k) {
+            double z = mid_z + half_z * glx_z[k];
+            double r2, r3, rl2, rl3, nt, d2, d3, dl2, dl3;
+            rates_at_z(z, false, r2, r3, rl2, rl3, nt, d2, d3, dl2, dl3);
+            double w = half_z * glw_z[k];
+            out.N_exp_E2 += w * d2;
+            out.N_exp_E3 += w * d3;
+            out.N_exp_L2 += w * dl2;
+            out.N_exp_L3 += w * dl3;
+        }
+    } else {
+        // Exact sum over the 6 GWTC-4.0 (Zenodo 16740128) redshift slices using per-bin weighted mean zbar
+        double f3_pref = 7.9e4 * (1.0 / (28.0 / 9.0 - 1.0)) * K_HARD_ALPHA1;
+        double d_eff2 = 1.0e5, d_eff3 = 1.0e7;
+        double c_l2_pref = 3.4e-6 * f_late * f_late * d_eff2;
+        double c_e2_base = 1.6e6 * (1.0 / C_cl) * std::pow(C_cl * f0, 53.0 / 37.0);
+        double c_e3_base = f3_pref * (1.0 / C_cl) * std::pow(C_cl * f0, 473.0 / 259.0) * std::pow(st.mean0, -27.0 / 37.0);
+        double c_l3_base = 1.3e-16 * std::exp(-6.0) * f_late * f_late * f_late * d_eff3 * d_eff3;
+
+        for (int i = 0; i < n_m; ++i) {
+            double m10 = st.m0[i];
+            double m1 = (model_type == 0) ? m10 : st.m_end[i];
+            double rm1 = m1 / m10;
+            for (int j = 0; j < n_m; ++j) {
+                double m20 = st.m0[j];
+                double m2 = (model_type == 0) ? m20 : st.m_end[j];
+                double rm2 = m2 / m20;
+                double M0 = m10 + m20;
+                double eta0 = (m10 * m20) / (M0 * M0);
+                double M = m1 + m2;
+                double eta = (m1 * m2) / (M * M);
+                double pw0 = psi0_i[i] * psi0_i[j];
+                double pwL = psi_end_i[i] * psi_end_i[j];
+
+                double h_fac_e2 = 1.0, h_fac_e3 = 1.0;
+                if (model_type == 2 || model_type == 3) {
+                    double Htau = (rm1 * rm2) * std::pow(M / M0, 5.0);
+                    h_fac_e2 = std::pow(Htau, 3.0 / 37.0);
+                    h_fac_e3 = std::pow(Htau, 1.0 / 7.0);
+                } else if (model_type == 4) {
+                    double Htau = std::pow(rm1 * rm2, 9.0) * std::pow(M / M0, -3.0);
+                    h_fac_e2 = std::pow(Htau, 3.0 / 37.0);
+                    h_fac_e3 = std::pow(Htau, 1.0 / 7.0);
+                }
+
+                double re2_0 = c_e2_base * std::pow(eta0, -34.0 / 37.0) * std::pow(M0, -32.0 / 37.0) * se_mat[i][j] * h_fac_e2 * pw0;
+                double re3_0 = c_e3_base * std::pow(M0 / (2.0 * st.mean0), -13243.0 / 2331.0) *
+                               std::pow(4.0 * eta0, -10.0 / 7.0) * Fbar[i][j] * h_fac_e3 * pw0;
+                if (!std::isfinite(re3_0)) re3_0 = 0.0;
+                double rl2_0 = include_late ? (c_l2_pref * std::pow(eta, -5.0 / 7.0) * pwL) : 0.0;
+                double rl3_0 = 0.0;
+                if (include_late) {
+                    double kappa = (m_late / (2.0 * eta * M)) * 5.0;
+                    rl3_0 = c_l3_base * std::pow(eta, -5.0 / 7.0) * std::pow(M, 19.0 / 7.0) * L3_hardness_F(kappa, 2.0) * pwL;
+                }
+
+                for (int k = 0; k < gwtc4::NZ; ++k) {
+                    double zb = 0.0;
+                    double dvt = gwtc4_dvt_lookup(m1, m2, k, sel_mode, zb);
+                    if (dvt <= 0.0) continue;
+                    double t_gyr = cosmic_age_gyr(zb);
+                    double tr = t_gyr / T0_GYR;
+                    double sl = S_L_factor(t_gyr, f_SL);
+                    out.N_exp_E2 += dvt * re2_0 * std::pow(tr, -34.0 / 37.0) * sl;
+                    out.N_exp_E3 += dvt * re3_0 * std::pow(tr, -6.0 / 7.0);
+                    out.N_exp_L2 += dvt * rl2_0;
+                    out.N_exp_L3 += dvt * rl3_0 * std::pow(tr, 2.0 / 7.0);
+                }
+            }
+        }
     }
     out.N_exp_total = out.N_exp_E2 + out.N_exp_E3 + out.N_exp_L2 + out.N_exp_L3;
 
@@ -807,9 +1029,9 @@ ModelMetrics solve_f_bound(
     double mc_num, double sigma, double target_N,
     int model_type, int acc_mode, double lam_edd, double z_cut, double C_cl,
     bool use_Fbar, bool include_late, double& f_out, bool& capped_at_1,
-    int n_m = 20, int n_z = 16, int n_ode = 200
+    int n_m = 20, int n_z = 16, int n_ode = 200, int sel_mode = 0
 ) {
-    ModelMetrics hi = evaluate_model(mc_num, sigma, 1.0, model_type, acc_mode, lam_edd, z_cut, C_cl, use_Fbar, include_late, n_m, n_z, n_ode);
+    ModelMetrics hi = evaluate_model(mc_num, sigma, 1.0, model_type, acc_mode, lam_edd, z_cut, C_cl, use_Fbar, include_late, n_m, n_z, n_ode, sel_mode);
     if (hi.N_exp_total < target_N) {
         f_out = 1.0;
         capped_at_1 = true;
@@ -817,7 +1039,7 @@ ModelMetrics solve_f_bound(
     }
     capped_at_1 = false;
     double lo_log = -11.0, hi_log = 0.0;
-    ModelMetrics mlo = evaluate_model(mc_num, sigma, std::pow(10.0, lo_log), model_type, acc_mode, lam_edd, z_cut, C_cl, use_Fbar, include_late, n_m, n_z, n_ode);
+    ModelMetrics mlo = evaluate_model(mc_num, sigma, std::pow(10.0, lo_log), model_type, acc_mode, lam_edd, z_cut, C_cl, use_Fbar, include_late, n_m, n_z, n_ode, sel_mode);
     if (mlo.N_exp_total >= target_N) {
         f_out = std::pow(10.0, lo_log);
         return mlo;
@@ -826,7 +1048,7 @@ ModelMetrics solve_f_bound(
     for (int it = 0; it < 34; ++it) {
         double mid_log = 0.5 * (lo_log + hi_log);
         double f_mid = std::pow(10.0, mid_log);
-        mid_m = evaluate_model(mc_num, sigma, f_mid, model_type, acc_mode, lam_edd, z_cut, C_cl, use_Fbar, include_late, n_m, n_z, n_ode);
+        mid_m = evaluate_model(mc_num, sigma, f_mid, model_type, acc_mode, lam_edd, z_cut, C_cl, use_Fbar, include_late, n_m, n_z, n_ode, sel_mode);
         if (mid_m.N_exp_total >= target_N) {
             hi_log = mid_log;
         } else {
@@ -835,7 +1057,7 @@ ModelMetrics solve_f_bound(
         if (hi_log - lo_log < 1e-5) break;
     }
     f_out = std::pow(10.0, 0.5 * (lo_log + hi_log));
-    return evaluate_model(mc_num, sigma, f_out, model_type, acc_mode, lam_edd, z_cut, C_cl, use_Fbar, include_late, n_m, n_z, n_ode);
+    return evaluate_model(mc_num, sigma, f_out, model_type, acc_mode, lam_edd, z_cut, C_cl, use_Fbar, include_late, n_m, n_z, n_ode, sel_mode);
 }
 
 std::string fmt(double v) {
@@ -857,13 +1079,14 @@ int main(int argc, char** argv) {
 
     std::ostringstream o;
     o << "{\n";
-    o << "  \"schema\": \"pc2272_cpp17_results_v2\",\n";
+    o << "  \"schema\": \"pc2272_cpp17_results_v3\",\n";
     o << "  \"methodology_notes\": {\n";
-    o << "    \"is_calibrated_to_O4a\": false,\n";
-    o << "    \"uses_catalogue_data\": false,\n";
+    o << "    \"selection_source\": \"Official public LVK GWTC-4.0 Cumulative Search Sensitivity Estimates (Zenodo 16740128, DOI: 10.5281/zenodo.16740128, CC-BY-4.0), mixture-semi_o1_o2-real_o3_o4a-cartesian_spins_20250503134659UTC.hdf (MD5 6159fcfc4f8c2ca3f100c8ddb656e584), T_obs = 2.123026 yr, 1,065,922 found injections (O1+O2 semianalytic SNR_net > 10 OR O3+O4a real FAR < 1/yr). Zero hand-chosen taper constants.\",\n";
+    o << "    \"uses_public_sensitivity_data\": true,\n";
+    o << "    \"zenodo_record_id\": 16740128,\n";
+    o << "    \"uses_event_level_catalogue_likelihood\": false,\n";
     o << "    \"assumes_zero_pbh_events_in_catalogue\": true,\n";
-    o << "    \"selection_proxy\": \"Uncalibrated heuristic analytic Finn-Chernoff-style IMR proxy (hand-chosen illustrative parameters, T_obs=2.0 yr; NOT calibrated to LVK O4a PSDs, injections, or Fig. 1 data).\",\n";
-    o << "    \"f95_proxy_meaning\": \"Proxy estimates assuming no PBH events in the catalogue (N_exp = -ln(0.05) = 2.995732273553991); no GWTC catalogue data enter this calculation.\",\n";
+    o << "    \"f95_proxy_meaning\": \"Upper-bound estimates using public GWTC-4.0 O1-O4a injection sensitivity assuming zero PBH events in the GWTC-4.0 catalogue (N_exp = -ln(0.05) = 2.995732273553991); no event-level ABH+PBH hierarchical likelihood is fitted.\",\n";
     o << "    \"clustering_prescription\": \"Constant 1+xi = C_cl on early binary-formation scales per arXiv:2404.08416v2: R_E2^(0)(f) -> C_cl^-1 R_E2^(0)(C_cl f), S_E(f) -> S_E(C_cl f) (with Nbar=(M/<m>)*C_cl*f/(C_cl*f+sigma_M)), and R_E3(f) -> C_cl^-1 R_E3(C_cl f). Late halo disruption S_L(t; f_SL), late virialized-halo channels L2/L3 (d_eff2=1e5, d_eff3=1e7), and global baryon depletion eta_b(f0) are NOT rescaled by C_cl.\"\n";
     o << "  },\n";
     o << "  \"cosmology\": {\n";
@@ -900,7 +1123,9 @@ int main(int argc, char** argv) {
     o << "    \"rom08_lam_beta1e-8\": " << fmt(rom08_lambda(1e-4, 999.0, 5.74, 0.0)) << ",\n";
     o << "    \"rom08_lam_M100_z100\": " << fmt(rom08_lambda(100.0, 100.0, 5.74, 2e-4)) << ",\n";
     o << "    \"pr_supp_static_25\": " << fmt(pr_suppression_factor(0.0, 1.0, 25.0)) << ",\n";
-    o << "    \"K_hard_alpha1\": " << fmt(K_HARD_ALPHA1) << "\n";
+    o << "    \"K_hard_alpha1\": " << fmt(K_HARD_ALPHA1) << ",\n";
+    o << "    \"ajith08_O4aL_snr1gpc_Mz60_q1\": " << fmt(ajith08_snr_1gpc(gwtc4::PSD_O4a_L, 60.0, 0.25, 20.0)) << ",\n";
+    o << "    \"fc_cdf_exact_w0p5\": " << fmt(fc_cdf_exact(0.5)) << "\n";
     o << "  },\n";
 
     // 2. Main 20-point grid: M_c in {1, 3, 10, 30, 100}, sigma in {0.05, 0.3, 0.6, 1.0}
@@ -961,6 +1186,8 @@ int main(int argc, char** argv) {
               << ", \"e3_share_BHL1p0_dep\": " << fmt(e3_share_b1)
               << ", \"sensitivity_study_only_BHL1p0\": true"
               << ", \"e3_share_fixed\": " << fmt(m_fix.R0_E3 / m_fix.R0_total)
+              << ", \"oos_rate_frac_fixed\": " << fmt(m_fix.out_of_support_rate_frac)
+              << ", \"oos_rate_frac_BHL0p1\": " << fmt(m_b01c.out_of_support_rate_frac)
               << "}";
         }
     }
@@ -1064,10 +1291,35 @@ int main(int argc, char** argv) {
         if (i > 0) o << ",\n";
         int nm = cfgs[i][0], nz = cfgs[i][1], no = cfgs[i][2];
         double fc; bool cap;
-        auto m = solve_f_bound(10.0, 0.6, target_95, 3, 1, 0.10, 7.0, 1.0, true, true, fc, cap, nm, nz, no);
+        auto m = solve_f_bound(10.0, 0.6, target_95, 3, 1, 0.10, 7.0, 1.0, true, true, fc, cap, nm, nz, no, 0);
         o << "    {\"n_m\": " << nm << ", \"n_z\": " << nz << ", \"n_ode\": " << no
           << ", \"f95_proxy_C\": " << fmt(fc) << ", \"R0_total\": " << fmt(m.R0_total)
           << ", \"mean_end\": " << fmt(m.mean_end) << ", \"eta_b\": " << fmt(m.eta_b) << "}";
+    }
+    o << "\n  ],\n";
+
+    // 7. Selection-model sensitivity cross-check at sigma=0.6:
+    //    GWTC4_INJ (primary real injections) vs GWTC4_LOWSPIN vs GWTC4_INJ_EXTRAP vs AJITH08_PSD_FC (zero-free-param PSD+FC)
+    o << "  \"selection_comparison\": [\n";
+    bool first_s = true;
+    for (double mc : {1.0, 3.0, 10.0, 30.0, 100.0}) {
+        if (!first_s) o << ",\n";
+        first_s = false;
+        double f_fix[4], f_c[4], f_sm[4];
+        bool cap;
+        for (int sm = 0; sm < 4; ++sm) {
+            (void)solve_f_bound(mc, 0.6, target_95, 0, 0, 0.10, 7.0, 1.0, true, true, f_fix[sm], cap, 20, 14, 200, sm);
+            (void)solve_f_bound(mc, 0.6, target_95, 3, 1, 0.10, 7.0, 1.0, true, true, f_c[sm], cap, 20, 14, 200, sm);
+            (void)solve_f_bound(mc, 0.6, target_95, 2, 1, 0.10, 7.0, 1.0, true, true, f_sm[sm], cap, 20, 14, 200, sm);
+        }
+        o << "    {\"mc_num\": " << fmt(mc) << ", \"sigma\": 0.6"
+          << ", \"gwtc4_inj_f_fix\": " << fmt(f_fix[0]) << ", \"gwtc4_inj_f_C\": " << fmt(f_c[0])
+          << ", \"gwtc4_inj_C_over_fix\": " << fmt(f_c[0] / f_fix[0]) << ", \"gwtc4_inj_C_over_Smat\": " << fmt(f_c[0] / f_sm[0])
+          << ", \"lowspin_f_C\": " << fmt(f_c[1]) << ", \"lowspin_C_over_fix\": " << fmt(f_c[1] / f_fix[1]) << ", \"lowspin_C_over_Smat\": " << fmt(f_c[1] / f_sm[1])
+          << ", \"extrap_f_C\": " << fmt(f_c[2]) << ", \"extrap_C_over_fix\": " << fmt(f_c[2] / f_fix[2]) << ", \"extrap_C_over_Smat\": " << fmt(f_c[2] / f_sm[2])
+          << ", \"ajith08_psd_fc_f_fix\": " << fmt(f_fix[3]) << ", \"ajith08_psd_fc_f_C\": " << fmt(f_c[3])
+          << ", \"ajith08_psd_fc_C_over_fix\": " << fmt(f_c[3] / f_fix[3]) << ", \"ajith08_psd_fc_C_over_Smat\": " << fmt(f_c[3] / f_sm[3])
+          << "}";
     }
     o << "\n  ]\n";
     o << "}\n";

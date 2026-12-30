@@ -79,7 +79,7 @@
     "t0_gyr": 8.919932227483387e-14
   },
   "dps": 80,
-  "grid_convergence_24_vs_36_rel_diff_f95_proxy_C": 0.0017043838787495858,
+  "grid_convergence_24_vs_36_rel_diff_f95_proxy_C": 0.0054861193129392485,
   "max_cpp17_rel_err": 4.1897113095330274e-12,
-  "schema": "pc2272_arb_certs_v2"
+  "schema": "pc2272_arb_certs_v3"
 }
